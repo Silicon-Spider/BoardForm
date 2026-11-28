@@ -1,5 +1,6 @@
 // One network (#/lab/networks/:id): stats, lineage, engines using it, sample evaluations.
 import { useState } from "react";
+import { usePageTitle } from "@/app/pageTitle";
 import { Link, navigate } from "@/app/router";
 import { Icon, KindBadge, useConfirm } from "@/components";
 import { useDatasets, useEngines, useNetwork, useNetworks, useTrainingRuns } from "@/storage";
@@ -24,6 +25,7 @@ export function NetworkDetail({ networkId }: { networkId: string }) {
 }
 
 function NetworkView({ network: n }: { network: NetworkRecord }) {
+  usePageTitle(`${n.name} · NNUE Lab`);
   const all = useNetworks();
   const engines = useEngines();
   const runs = useTrainingRuns();

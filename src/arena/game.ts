@@ -10,8 +10,10 @@
 // The game ends on (checked in this order):
 //   rules endings (mate, stalemate, insufficient material, threefold, fifty moves) via ChessGame;
 //   a crash (stopReason "error") or a rejected position → the mover loses, "engine-error";
-//   a time forfeit (stopReason "timeout", or the clock below zero) → the mover loses, "timeout"
-//     (a draw when the opponent cannot mate at all);
+//   a time forfeit (the clock below zero, or stopReason "timeout" with a time per move) → the mover
+//     loses, "timeout" (a draw when the opponent cannot mate at all). A search limited only by depth
+//     or nodes that the host had to stop at its safety limit is not a forfeit: the engine kept to its
+//     limits, so its best move so far is played (it loses on time only if it has no move at all);
 //   no move although legal moves exist → "engine-error"; a move that is not legal → "illegal-move";
 //   adjudication (./adjudication) → "resign" / "adjudication"; the ply limit → draw, "max-moves";
 //   the AbortSignal → result "*", "aborted".
@@ -92,6 +94,8 @@ export async function runEngineGame(opts: PlayEngineGameOptions, engines: { whit
   const adjudicator = new Adjudicator(adjudication);
   const maxPlies = typeof adjudication.maxPlies === "number" && adjudication.maxPlies > 0 ? Math.floor(adjudication.maxPlies) : null;
   let thinking: Side | null = null;
+  /** Sides already told (in the log) that the host cut one of their searches short. */
+  const safetyStopNoted: Record<Side, boolean> = { w: false, b: false };
 
   // --- throttled live updates ---
   const interval = Math.max(0, opts.updateIntervalMs ?? 100);
@@ -218,23 +222,30 @@ export async function runEngineGame(opts: PlayEngineGameOptions, engines: { whit
 
     const elapsed = Number.isFinite(res.elapsedMs) ? Math.max(0, res.elapsedMs) : 0;
     const charge = chargeMove(tc[side], clock[side], elapsed, movesOnClock[side]);
-    if (res.stopReason === "timeout" || charge.flagged) {
+    const best = (res.bestMove ?? "").trim();
+    // Without a clock or a time per move, a "timeout" is the host's safety limit for depth / nodes
+    // searches: the engine kept to its limits, they were just too deep for the time allowed. That
+    // is no forfeit — the best move found so far is played, as on the Play page.
+    const safetyStop = res.stopReason === "timeout" && clock[side] === null && !limits.movetimeMs;
+    const safetyLimit = `${Math.round(DEFAULT_MAX_WAIT_MS / 1000)} seconds, the longest a search limited only by depth or nodes may take`;
+    if (safetyStop && best && !safetyStopNoted[side]) {
+      safetyStopNoted[side] = true;
+      log("warn", `${label(side)}'s search was stopped after ${safetyLimit}; its best move so far is played. Lower the limit or add a time per move.`);
+    }
+    if ((res.stopReason === "timeout" && !(safetyStop && best)) || charge.flagged) {
       if (clock[side] !== null) clock[side] = 0;
-      // Without a clock or a time per move, the host stops a depth / nodes search at its safety
-      // limit: the engine kept to its limit, the limit was just too deep for the time allowed.
       const detail =
         clock[side] !== null
           ? `${label(side)} ran out of time`
           : limits.movetimeMs
             ? `${label(side)}'s search did not stop within its limit and had to be cut short`
-            : `${label(side)}'s search was still running after ${Math.round(DEFAULT_MAX_WAIT_MS / 1000)} seconds, the longest a search limited only by depth or nodes may take`;
+            : `${label(side)}'s search was still running after ${safetyLimit}, and it had found no move to play`;
       end = hasMatingMaterial(game.fen(), other(side))
         ? loss(side, "timeout", detail)
         : { result: "1/2-1/2", termination: "timeout", detail: `${detail}, but ${COLOR_NAME[other(side)]} has no mating material` };
       break;
     }
 
-    const best = (res.bestMove ?? "").trim();
     if (!best) {
       end = loss(side, "engine-error", `${label(side)}'s engine produced no move although legal moves exist`);
       break;

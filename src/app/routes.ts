@@ -1,6 +1,6 @@
 // Route table of the hash router (docs/ARCHITECTURE.md §6): which page renders for a path, which
 // nav section it belongs to, and its default document title. Pages that know more (the Workshop
-// shows the engine's name, Help the topic) set a more specific title themselves.
+// shows the engine's name, Help the topic) set a more specific title with usePageTitle().
 import { lazy, type ComponentType } from "react";
 import { matchPath, type PageProps } from "./router";
 

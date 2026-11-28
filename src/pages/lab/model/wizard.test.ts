@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DatasetRecord, EngineRecord, NetworkRecord } from "@/types";
 import { validateHyperParams } from "@/nnue/trainer";
 import {
+  FINE_TUNE_LR_FACTOR,
   MIN_RECOMMENDED_STEPS,
   TRAINING_PRESETS,
   applyPreset,
@@ -13,12 +14,14 @@ import {
   defaultWizardState,
   detectPreset,
   firstStepWithProblems,
+  presetHyper,
   restoreDraft,
   stepProblems,
   stepWarnings,
   stepsFor,
   suggestHyper,
   summarizeConfig,
+  withNetworkMode,
   type WizardContext,
   type WizardState,
 } from "./wizard";
@@ -104,6 +107,41 @@ describe("defaults and presets", () => {
 
   it("edits turn a preset into custom", () => {
     expect(detectPreset({ ...applyPreset(base().hyper, "quick"), epochs: 3 })).toBe("custom");
+  });
+});
+
+describe("presets for a network that is already trained", () => {
+  it("use a fraction of the learning rate and nothing else changes", () => {
+    for (const p of TRAINING_PRESETS) {
+      const fresh = applyPreset(base().hyper, p.id);
+      const gentle = applyPreset(base().hyper, p.id, true);
+      expect(() => validateHyperParams(gentle)).not.toThrow();
+      expect(gentle.learningRate).toBeCloseTo(fresh.learningRate * FINE_TUNE_LR_FACTOR, 12);
+      if (fresh.finalLearningRate !== undefined) expect(gentle.finalLearningRate).toBeCloseTo(fresh.finalLearningRate * FINE_TUNE_LR_FACTOR, 12);
+      expect({ ...gentle, learningRate: 0, finalLearningRate: 0 }).toEqual({ ...fresh, learningRate: 0, finalLearningRate: 0 });
+      // Each variant is recognised in its own mode only.
+      expect(detectPreset(gentle, true)).toBe(p.id);
+      expect(detectPreset(gentle)).toBe("custom");
+      expect(detectPreset(fresh, true)).toBe("custom");
+      // No rounding noise in what the form shows.
+      expect(String(presetHyper(p, true).learningRate)).toMatch(/^(0\.0+[1-9]\d{0,3}|[1-9](\.\d+)?e-\d+)$/);
+    }
+  });
+
+  it("a selected preset follows the network mode; hand-made settings are kept", () => {
+    const fresh = base();
+    const cont = withNetworkMode(fresh, "continue");
+    expect(cont.networkMode).toBe("continue");
+    expect(detectPreset(cont.hyper, true)).toBe("balanced");
+    expect(cont.hyper.learningRate).toBeCloseTo(fresh.hyper.learningRate * FINE_TUNE_LR_FACTOR, 12);
+    // Continue → widen: both start from a trained network, nothing changes.
+    expect(withNetworkMode(cont, "widen").hyper).toEqual(cont.hyper);
+    // Back to a new network: the full learning rate returns.
+    expect(withNetworkMode(cont, "new").hyper).toEqual(fresh.hyper);
+    expect(withNetworkMode(fresh, "new")).toBe(fresh);
+
+    const custom = { ...fresh, hyper: { ...fresh.hyper, learningRate: 0.0007 } };
+    expect(withNetworkMode(custom, "continue").hyper).toEqual(custom.hyper);
   });
 });
 
@@ -242,7 +280,10 @@ describe("step counts and suggestions", () => {
 describe("query presets and names", () => {
   it("preselects continue / widen from the URL", () => {
     const networks = [net("a", 64)];
-    expect(applyQueryPreset(base(), { networkId: "a", mode: "continue" }, networks)).toMatchObject({ networkMode: "continue", sourceNetworkId: "a" });
+    const cont = applyQueryPreset(base(), { networkId: "a", mode: "continue" }, networks);
+    expect(cont).toMatchObject({ networkMode: "continue", sourceNetworkId: "a" });
+    // "Train further" links land on the preset's gentle learning rate.
+    expect(detectPreset(cont.hyper, true)).toBe("balanced");
     expect(applyQueryPreset(base(), { networkId: "a", mode: "widen" }, networks)).toMatchObject({ networkMode: "widen", sourceNetworkId: "a", widenTo: 128 });
     expect(applyQueryPreset(base(), { datasetIds: "d1,d2,d1" }, networks)).toMatchObject({ datasetIds: ["d1", "d2"], selfPlayEnabled: false });
     expect(applyQueryPreset(base(), {}, networks)).toEqual(base());

@@ -149,13 +149,28 @@ describe("time", () => {
     expect(tags.TimeControl).toBe("1");
   });
 
-  it("a host timeout loses on time even without a clock", async () => {
-    // Nodes only: the host's safety limit stopped the search, and the detail says so.
-    const g = await play(new FakeEngine(), new FakeEngine(() => ({ stopReason: "timeout", elapsedMs: 1200 })));
-    expect(g.result).toBe("1-0");
-    expect(g.termination).toBe("timeout");
-    expect(g.detail).toMatch(/still running after 60 seconds, the longest a search limited only by depth or nodes may take/);
-    // A time per move that the engine overran.
+  it("plays the best move so far when the host's safety limit stops a depth / nodes search", async () => {
+    // Nodes only, no clock: the engine kept to its limit, so the stopped search is no forfeit.
+    const logs: Array<[string, string]> = [];
+    const g = await play(new FakeEngine(), new FakeEngine(() => ({ stopReason: "timeout", elapsedMs: 61_000 })), {
+      adjudication: { ...NO_ADJ, maxPlies: 6 },
+      onLog: (level, text) => logs.push([level, text]),
+    });
+    expect(g.termination).toBe("max-moves");
+    expect(g.moves).toHaveLength(6);
+    // One warning for the side, not one per move.
+    const warnings = logs.filter(([level]) => level === "warn");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0][1]).toMatch(/Black \(Beta\)'s search was stopped after 60 seconds.*its best move so far is played/);
+
+    // The engine had to be terminated and never reported a move: nothing to play, so it loses.
+    const none = await play(new FakeEngine(), new FakeEngine(() => ({ stopReason: "timeout", elapsedMs: 61_000, bestMove: null })));
+    expect(none.result).toBe("1-0");
+    expect(none.termination).toBe("timeout");
+    expect(none.detail).toMatch(/still running after 60 seconds.*had found no move to play/);
+  });
+
+  it("a host timeout with a time per move loses on time even without a clock", async () => {
     const m = await play(new FakeEngine(), new FakeEngine(() => ({ stopReason: "timeout", elapsedMs: 1200 })), { black: side("Beta", { limits: { movetimeMs: 100 } }) });
     expect(m.result).toBe("1-0");
     expect(m.detail).toMatch(/did not stop within its limit and had to be cut short/);

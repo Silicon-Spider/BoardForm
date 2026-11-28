@@ -265,6 +265,24 @@ export function createLabService(deps: ServiceDeps): LabService {
     estimate: (config) => estimateRun(config, sources),
   };
 
+  /**
+   * The progress of a run that was cut off (the tab closed), as it really is on disk. During
+   * self-play the count includes games whose positions had not been written yet (the dataset is
+   * saved every few seconds), so show the games the cycle's dataset holds — where a resume continues.
+   */
+  async function storedProgress(run: TrainingRunRecord): Promise<TrainingRunRecord["progress"]> {
+    if (run.progress.phase !== "selfplay") return run.progress;
+    try {
+      const configured = new Set(run.config.data.datasetIds);
+      const generated = run.datasetIds.filter((id) => !configured.has(id));
+      // The newest generated dataset is the one self-play was filling.
+      const ds = generated.length > 0 ? await deps.datasets.get(generated[generated.length - 1] as string) : undefined;
+      return { ...run.progress, done: Math.min(run.progress.done, ds?.games ?? 0) };
+    } catch {
+      return run.progress;
+    }
+  }
+
   async function initOnce(): Promise<void> {
     await deps.whenReady();
     let runs: TrainingRunRecord[];
@@ -292,7 +310,7 @@ export function createLabService(deps: ServiceDeps): LabService {
           try {
             await deps.runs.update(run.id, {
               status: "paused",
-              progress: { ...fresh.progress, phase: "paused" },
+              progress: { ...(await storedProgress(fresh)), phase: "paused" },
               log: appendLog(fresh.log ?? [], logEntry("warn", "Interrupted when the tab was closed")),
             });
           } finally {

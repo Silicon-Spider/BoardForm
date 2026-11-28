@@ -202,7 +202,13 @@ function parseNum(text: string, p: Pick<NumberInputProps, "min" | "max" | "integ
   return { value: v, error: null };
 }
 
-const showNum = (v: number) => (Number.isFinite(v) ? String(Number(v.toPrecision(10))) : "");
+/** A number as people type it: no rounding noise, and "0.0000005" rather than "5e-7". */
+function showNum(v: number): string {
+  if (!Number.isFinite(v)) return "";
+  const n = Number(v.toPrecision(10));
+  const text = String(n);
+  return text.includes("e-") ? n.toFixed(14).replace(/0+$/, "") : text;
+}
 
 /**
  * Numeric text field that lets people type freely ("", "0.", "1e-") and only reports valid values;

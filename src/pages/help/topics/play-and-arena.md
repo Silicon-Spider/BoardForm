@@ -73,7 +73,7 @@ The standings list, for every engine, its games, wins (W), draws (D), losses (L)
 
 - **Score** = (wins + draws / 2) / games, from that engine's point of view.
 - **Elo difference** = −400 × log₁₀(1 / score − 1). A 55 % score is about +35 Elo, 60 % about +70, 64 % +100, 75 % about +191, and 50 % is 0.
-- **± error margin:** the 95 % confidence interval, worked out from the spread of wins, draws and losses. The true difference lies inside *Elo ± margin* with 95 % confidence. The margin shrinks with the square root of the number of games.
+- **± error margin:** the 95 % confidence interval, worked out from the spread of wins, draws and losses. The true difference lies inside *Elo ± margin* with 95 % confidence. The margin shrinks with the square root of the number of games. After only a handful of games it is shown as **± ∞**: there is not enough information yet to say how big the difference is.
 - **LOS** (likelihood of superiority) is the probability that the engine really is the stronger one. It uses only wins and losses (draws carry no information about who is better): LOS = ½ × (1 + erf((wins − losses) / √(2 × (wins + losses)))).
 
 Some examples:

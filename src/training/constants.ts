@@ -23,6 +23,25 @@ export const MIN_USEFUL_STEPS = 1000;
 /** Below this many training positions a network rarely beats the material + PST fallback. */
 export const MIN_USEFUL_POSITIONS = 200_000;
 
+// Training a network that is already trained (continue / widen). Measured with the starter network
+// (HL 128, learned from 4.85M positions) continued on 5k to 600k positions of its own self-play,
+// 300-game matches against the network it started from:
+//   learning rate 0.001 (a preset's rate for a new network): 110 to 190 Elo weaker, at every size;
+//   0.0002: 40 to 90 Elo weaker;  0.00005: about equal;  0.00002: equal, up to +44 Elo at 600k.
+// Widened to HL 256 first, the picture is the same (0.001: 200 Elo weaker; 0.00002: +23 / +37 Elo),
+// and at the gentle rates the new neurons hardly come into play: widening needs a lot of data.
+// A fresh optimizer moves every weight by about one learning rate per step at first, so a high rate
+// wipes out what the network knows before the new data has taught it anything.
+/** Above this learning rate the run's estimate warns when it starts from a trained network. */
+export const FINE_TUNE_MAX_LEARNING_RATE = 0.0001;
+/** The learning rate that warning suggests. */
+export const FINE_TUNE_SUGGESTED_LEARNING_RATE = 0.00002;
+/**
+ * New positions below this fraction of what a network has already learned from change little:
+ * in the measurements above, 600k positions (12%) gained at most a few dozen Elo.
+ */
+export const FINE_TUNE_USEFUL_DATA_FRACTION = 0.1;
+
 /** Self-play engines never get more transposition table than this (many run at once). */
 export const SELFPLAY_MAX_HASH_MB = 64;
 /** Live board updates per worker are posted at most this often. */

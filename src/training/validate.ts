@@ -4,7 +4,14 @@ import type { DatasetRecord, EngineRecord, NetworkRecord, TrainingRunConfig } fr
 import { isValidHidden, MAX_HIDDEN, MIN_HIDDEN } from "@/nnue/format";
 import { parameterCount } from "@/nnue/init";
 import { validateHyperParams } from "@/nnue/trainer";
-import { MIN_USEFUL_POSITIONS, MIN_USEFUL_STEPS, POSITIONS_PER_GAME_ESTIMATE } from "./constants";
+import {
+  FINE_TUNE_MAX_LEARNING_RATE,
+  FINE_TUNE_SUGGESTED_LEARNING_RATE,
+  FINE_TUNE_USEFUL_DATA_FRACTION,
+  MIN_USEFUL_POSITIONS,
+  MIN_USEFUL_STEPS,
+  POSITIONS_PER_GAME_ESTIMATE,
+} from "./constants";
 import { NETWORK_ENGINE_ID } from "./selfplay-job";
 import type { RunEstimate } from "./types";
 
@@ -23,6 +30,22 @@ const SENSIBLE_MAX_EPOCHS = 100;
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const isId = (v: unknown): v is string => typeof v === "string" && v !== "";
 const fmt = (n: number) => n.toLocaleString("en-US");
+
+/** "4.9 million", "350,000": a count rounded to two digits, for sentences. */
+function roughly(n: number): string {
+  const r = Number(n.toPrecision(2));
+  return r >= 1e6 ? `${Number((r / 1e6).toPrecision(2))} million` : fmt(r);
+}
+
+/** A small number without rounding noise or exponent: 0.00002. */
+const plain = (v: number) => (v >= 1e-6 ? String(Number(v.toPrecision(3))) : v.toFixed(12).replace(/0+$/, ""));
+
+/** The trained network a run continues or widens (undefined for a new network or a missing one). */
+async function sourceNetwork(config: TrainingRunConfig, src: ValidationSources): Promise<NetworkRecord | undefined> {
+  const n = config.network;
+  if (!n || (n.mode !== "continue" && n.mode !== "widen") || !isId(n.networkId)) return undefined;
+  return src.network(n.networkId);
+}
 
 /** Hidden size the run's network will have (null when the source network is unknown). */
 async function targetHidden(config: TrainingRunConfig, src: ValidationSources): Promise<number | null> {
@@ -180,10 +203,28 @@ export async function estimateRun(config: TrainingRunConfig, src: ValidationSour
             : "Add more positions (more self-play games or datasets), or use a smaller batch size and more epochs."),
       );
     }
-    if (positions < MIN_USEFUL_POSITIONS) {
+    // A run that starts from a trained network gets advice of its own (see ./constants).
+    const source = await sourceNetwork(config, src);
+    const stats = source?.stats;
+    // Positions the network has learned from: what it saw, per pass over its data.
+    const learned = stats && stats.positionsSeen > 0 ? stats.positionsSeen / Math.max(1, stats.epochs) : 0;
+    if (source && h && Number.isFinite(h.learningRate) && h.learningRate > FINE_TUNE_MAX_LEARNING_RATE) {
       warnings.push(
-        `Only about ${fmt(positions)} positions. A network usually needs a few hundred thousand positions to beat the simple material + piece-square evaluation — ` +
-          "more self-play games or datasets will help.",
+        `A learning rate of ${plain(h.learningRate)} is high for a network that is already trained: the first steps would undo much of what it has learned. ` +
+          `Around ${plain(FINE_TUNE_SUGGESTED_LEARNING_RATE)} is a safe choice.`,
+      );
+    }
+    if (source && learned > 0 && positions < learned * FINE_TUNE_USEFUL_DATA_FRACTION) {
+      warnings.push(
+        `About ${roughly(positions)} new positions are few next to the ${roughly(learned)} this network has already learned from. ` +
+          "Expect it to play about as well as before, not better — it takes much more data to improve a trained network.",
+      );
+    } else if (positions < MIN_USEFUL_POSITIONS) {
+      warnings.push(
+        source
+          ? `Only about ${fmt(positions)} positions — too few to teach a trained network much. More self-play games or datasets will help.`
+          : `Only about ${fmt(positions)} positions. A network usually needs a few hundred thousand positions to beat the simple material + piece-square evaluation — ` +
+              "more self-play games or datasets will help.",
       );
     }
   }

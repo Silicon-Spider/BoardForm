@@ -654,7 +654,9 @@ test.describe("Journey: NNUE networks", () => {
     // The trainer measured that starting network before the first step (the epoch-0 point).
     expect(run.points.find((p) => p.cycle === 0 && p.epoch === 0 && p.step === 0)?.valLoss).toEqual(expect.any(Number));
 
-    // After training: an HL256 network derived from the starter, which now evaluates differently.
+    // After training: an HL256 network derived from the starter. Because the run starts from a
+    // trained network, the Quick test preset used 1/50 of its usual learning rate (0.002).
+    expect(run.config.hyper.learningRate).toBeCloseTo(0.00004, 12);
     expect(run.networkHistory).toHaveLength(1);
     const wide = (await getNetwork(page, run.networkId!))!;
     expect(wide).toMatchObject({ hidden: 256, activation: 1, parentId: STARTER_NETWORK_ID, name: "Neuron Wide - c1" });
@@ -666,7 +668,26 @@ test.describe("Journey: NNUE networks", () => {
       },
       { ids: [STARTER_NETWORK_ID, run.networkId!], fens: FENS },
     );
-    expect(after[1]).not.toEqual(after[0]);
+    // This short training moved the weights, but gently: nothing the starter knows is undone, so
+    // the new network still evaluates every position within a few centipawns of the starter.
+    const moved = await page.evaluate(
+      async ({ startId, netId, seed }) => {
+        const s = (await import(String("/src/storage/index.ts"))) as StorageModule;
+        const n = (await import(String("/src/nnue/index.ts"))) as NnueModule;
+        const start = (await s.networksRepo.getData(startId))!;
+        const before = n.widenNetwork(start.float ?? n.dequantizeNetwork(n.parseNetworkFile(start.quantized)), 256, seed);
+        const trained = (await s.networksRepo.getData(netId))!.float!;
+        let max = 0;
+        for (const k of ["w1", "b1", "w2", "b2"] as const) {
+          for (let i = 0; i < trained[k].length; i++) max = Math.max(max, Math.abs((trained[k][i] as number) - (before[k][i] as number)));
+        }
+        return max;
+      },
+      { startId: STARTER_NETWORK_ID, netId: run.networkId!, seed: run.config.hyper.seed },
+    );
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThan(0.01);
+    for (let i = 0; i < FENS.length; i++) expect(Math.abs((after[1]![i] as number) - (after[0]![i] as number))).toBeLessThanOrEqual(10);
     // Its published engine plays with the HL256 network (engine and reference agree exactly).
     const cmp = await engineVsReference(page, run.engineId!, run.networkId!, FENS);
     expect(cmp.terms).toEqual(["NNUE"]);

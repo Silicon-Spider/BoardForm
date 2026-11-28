@@ -336,7 +336,10 @@ describe("training runs", () => {
     const paused = await tabA.training.createRun({ ...base, name: "Paused" }, { start: false, autoResume: true });
     // Simulate a closed tab: running statuses without a lock holder; "Elsewhere" is held by another tab.
     await runsRepo.update(auto, { status: "training" });
-    await runsRepo.update(manual, { status: "selfplay" });
+    // "Manual" was 7 games into its self-play when the tab closed; 4 of them had been stored.
+    await storeDataset("manual-cycle-1", 40, 4);
+    await datasetsRepo.put({ ...(await datasetsRepo.get("manual-cycle-1"))!, games: 4 });
+    await runsRepo.update(manual, { status: "selfplay", datasetIds: ["ds", "manual-cycle-1"], progress: { phase: "selfplay", done: 7, total: 10 } });
     await runsRepo.update(elsewhere, { status: "training" });
     await runsRepo.update(paused, { status: "paused" });
     const otherTab = await locks.acquire(elsewhere);
@@ -353,6 +356,9 @@ describe("training runs", () => {
     const m = await run(manual);
     expect(m.status).toBe("paused");
     expect(m.log.at(-1)).toMatchObject({ level: "warn", message: "Interrupted when the tab was closed" });
+    // Cut off during self-play: the progress shows the games that reached the dataset, not the
+    // games counted in the last seconds before the tab closed.
+    expect(m.progress).toEqual({ phase: "paused", done: 4, total: 10 });
     expect((await run(elsewhere)).status).toBe("training");
     expect((await run(paused)).status).toBe("paused");
     const done = await waitStatus(auto, ["finished", "error"]);

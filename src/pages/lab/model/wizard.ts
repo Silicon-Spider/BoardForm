@@ -133,8 +133,7 @@ export function applyQueryPreset(
   if (q.networkId && mode) {
     const src = networks?.find((n) => n.id === q.networkId) ?? null;
     next = {
-      ...next,
-      networkMode: mode,
+      ...withNetworkMode(next, mode),
       sourceNetworkId: q.networkId,
       widenTo: mode === "widen" && src ? defaultWidenTarget(src.hidden) : null,
     };
@@ -198,14 +197,39 @@ export const TRAINING_PRESETS: readonly TrainingPreset[] = [
   },
 ];
 
+/**
+ * A run that starts from a trained network ("continue", "widen") uses this fraction of a preset's
+ * learning rate. A fresh optimizer moves every weight by about one learning rate per step at first,
+ * however small the gradient; at the full rate that wipes out much of what the network knows before
+ * the new data has taught it anything. Measured with the starter network (see the numbers in
+ * src/training/constants.ts): at the full rate the result was 110 to 215 Elo weaker than the network
+ * it started from, continued or widened, on 5k to 600k new positions; at 1/50 it never lost strength.
+ */
+export const FINE_TUNE_LR_FACTOR = 0.02;
+
+/** True when a run in this mode starts from a trained network. */
+export function isFineTune(mode: NetworkMode): boolean {
+  return mode !== "new";
+}
+
+/** A preset's numbers for a run that starts from scratch or (fineTune) from a trained network. */
+export function presetHyper(preset: TrainingPreset, fineTune = false): PresetHyper {
+  if (!fineTune) return preset.hyper;
+  const gentle = (lr: number) => Number((lr * FINE_TUNE_LR_FACTOR).toPrecision(6));
+  const h: PresetHyper = { ...preset.hyper, learningRate: gentle(preset.hyper.learningRate) };
+  if (preset.hyper.finalLearningRate !== undefined) h.finalLearningRate = gentle(preset.hyper.finalLearningRate);
+  return h;
+}
+
 /** Fills the preset's hyperparameters (threads and seed are kept). */
-export function applyPreset(hyper: TrainingHyperParams, id: PresetId): TrainingHyperParams {
+export function applyPreset(hyper: TrainingHyperParams, id: PresetId, fineTune = false): TrainingHyperParams {
   const preset = TRAINING_PRESETS.find((p) => p.id === id);
   if (!preset) return hyper;
-  const next: TrainingHyperParams = { ...hyper, ...preset.hyper };
-  if (preset.hyper.lrGamma === undefined) delete next.lrGamma;
-  if (preset.hyper.lrStepEpochs === undefined) delete next.lrStepEpochs;
-  if (preset.hyper.finalLearningRate === undefined) delete next.finalLearningRate;
+  const values = presetHyper(preset, fineTune);
+  const next: TrainingHyperParams = { ...hyper, ...values };
+  if (values.lrGamma === undefined) delete next.lrGamma;
+  if (values.lrStepEpochs === undefined) delete next.lrStepEpochs;
+  if (values.finalLearningRate === undefined) delete next.finalLearningRate;
   return next;
 }
 
@@ -213,9 +237,9 @@ const near = (a: number | undefined, b: number | undefined) =>
   a === b || (a !== undefined && b !== undefined && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b)));
 
 /** The preset these hyperparameters match exactly, or "custom". */
-export function detectPreset(hyper: TrainingHyperParams): PresetId | "custom" {
+export function detectPreset(hyper: TrainingHyperParams, fineTune = false): PresetId | "custom" {
   for (const p of TRAINING_PRESETS) {
-    const h = p.hyper;
+    const h = presetHyper(p, fineTune);
     const same =
       h.epochs === hyper.epochs &&
       h.batchSize === hyper.batchSize &&
@@ -229,6 +253,19 @@ export function detectPreset(hyper: TrainingHyperParams): PresetId | "custom" {
     if (same) return p.id;
   }
   return "custom";
+}
+
+/**
+ * Switches between a new network and continuing / widening one. A preset stays selected: its
+ * learning rate follows the mode (see FINE_TUNE_LR_FACTOR). Settings the user changed by hand are
+ * left alone.
+ */
+export function withNetworkMode(state: WizardState, mode: NetworkMode): WizardState {
+  if (state.networkMode === mode) return state;
+  const was = isFineTune(state.networkMode);
+  const now = isFineTune(mode);
+  const preset = was === now ? "custom" : detectPreset(state.hyper, was);
+  return { ...state, networkMode: mode, hyper: preset === "custom" ? state.hyper : applyPreset(state.hyper, preset, now) };
 }
 
 /** Drops schedule settings the chosen schedule does not use. */

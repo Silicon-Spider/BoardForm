@@ -66,7 +66,7 @@ The app doesn't rely on engines to stop by themselves:
 
 - With a **time per move**, it intervenes after the time plus 100 ms plus 10 %. In the Arena, that counts as a loss on time; on the Play page the late move is still played (charged to the engine's clock, if it has one) and the engine's console notes the overrun.
 - With a **clock**, it intervenes when the engine's remaining time (plus 100 ms) is used up — the engine has lost on time.
-- With **only depth or node limits**, it stops a search after **60 seconds**. On the Play page the best move found so far is played and the console says why; in the Arena it counts as a loss on time. Deep searches get slow quickly — the small scratch engine Sprout needs about half a minute for depth 8 in a middlegame, the template engines about a second for depth 20 — so add a time per move or a clock when you set a high depth.
+- With **only depth or node limits**, it stops a search after **60 seconds**. The best move found so far is played and the game goes on: the Play page's engine console and the Arena's match log say why. (An engine that has no move at all by then loses.) Deep searches get slow quickly — the small scratch engine Sprout needs about half a minute for depth 8 in a middlegame, the template engines about a second for depth 20 — so add a time per move or a clock when you set a high depth.
 - To intervene, it first asks the engine to stop, and terminates it one second later if it still doesn't answer. The engine is then restarted for the next move.
 
 In the Arena, the time an engine is charged is measured inside its own worker, so a busy page never costs it time; the Play page does the same whenever a slow page would otherwise make an engine lose on time.

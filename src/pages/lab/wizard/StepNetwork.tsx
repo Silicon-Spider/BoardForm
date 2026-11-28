@@ -7,7 +7,7 @@ import type { NetworkRecord } from "@/types";
 import { formatCount } from "@/utils/format";
 import { importNetworkFromFile } from "../actions";
 import { formatLoss } from "../model/format";
-import { defaultWidenTarget } from "../model/wizard";
+import { defaultWidenTarget, withNetworkMode } from "../model/wizard";
 import { Field, NumberInput, TimeAgo } from "../ui/common";
 import { LabIcon } from "../ui/icons";
 import { ChoiceCard, HiddenSizeChips, StepSection, type StepProps } from "./shared";
@@ -28,7 +28,7 @@ export function StepNetwork({ state, update, ctx }: StepProps) {
             name="lab-net-mode"
             value="new"
             checked={state.networkMode === "new"}
-            onChange={() => update({ networkMode: "new" })}
+            onChange={() => update((s) => withNetworkMode(s, "new"))}
             icon={<LabIcon name="spark" size={20} />}
             title="Train a new network"
             description="Start from random weights."
@@ -38,7 +38,7 @@ export function StepNetwork({ state, update, ctx }: StepProps) {
             value="continue"
             checked={state.networkMode === "continue"}
             disabled={!hasNetworks}
-            onChange={() => update({ networkMode: "continue" })}
+            onChange={() => update((s) => withNetworkMode(s, "continue"))}
             icon={<LabIcon name="loop" size={20} />}
             title="Continue training a network"
             description={hasNetworks ? "Keep improving one you already have — same size, same activation." : "You don't have a network yet."}
@@ -51,7 +51,7 @@ export function StepNetwork({ state, update, ctx }: StepProps) {
             onChange={() =>
               update((s) => {
                 const cur = s.sourceNetworkId ? nets?.find((n) => n.id === s.sourceNetworkId) : undefined;
-                return { ...s, networkMode: "widen", widenTo: cur ? (s.widenTo && s.widenTo > cur.hidden ? s.widenTo : defaultWidenTarget(cur.hidden)) : s.widenTo };
+                return { ...withNetworkMode(s, "widen"), widenTo: cur ? (s.widenTo && s.widenTo > cur.hidden ? s.widenTo : defaultWidenTarget(cur.hidden)) : s.widenTo };
               })
             }
             icon={<LabIcon name="widen" size={20} />}

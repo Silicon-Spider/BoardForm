@@ -911,6 +911,49 @@
   .arena-replay-modal .modal-body {
     padding: 14px;
   }
+  /* The games table on a phone: it has to fit the card, so the plies and the opening (both shown
+     in the replay) are left out, long names are cut and the ending may wrap. */
+  .arena-results .arena-col-extra {
+    display: none;
+  }
+  .arena-results th,
+  .arena-results td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .arena-results td.arena-ending {
+    white-space: normal;
+  }
+  .arena-results .arena-engine-cell {
+    max-width: 24vw;
+    gap: 6px;
+  }
+  .arena-results .arena-result {
+    min-width: 0;
+  }
+}
+@media (max-width: 480px) {
+  .arena-results .arena-col-index {
+    display: none;
+  }
+  .arena-table-wrap .arena-results th:nth-child(2),
+  .arena-table-wrap .arena-results td:nth-child(2) {
+    padding-left: 14px;
+  }
+  .arena-results .arena-engine-cell {
+    max-width: 22vw;
+  }
+}
+@media (max-width: 360px) {
+  .arena-results th,
+  .arena-results td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .arena-results .arena-engine-cell {
+    max-width: 20vw;
+    gap: 5px;
+  }
 }
 @media (max-width: 480px) {
   .page.arena-page {

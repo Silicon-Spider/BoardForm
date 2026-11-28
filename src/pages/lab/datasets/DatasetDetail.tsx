@@ -1,6 +1,7 @@
 // One dataset (#/lab/datasets/:id): live generation progress, source, sample positions, runs
 // that use it.
 import { useEffect, useState } from "react";
+import { usePageTitle } from "@/app/pageTitle";
 import { Link, navigate } from "@/app/router";
 import { toast } from "@/app/toast";
 import { Icon, MiniBoard, useConfirm } from "@/components";
@@ -28,6 +29,7 @@ export function DatasetDetail({ datasetId }: { datasetId: string }) {
 }
 
 function DatasetView({ dataset: d }: { dataset: DatasetRecord }) {
+  usePageTitle(`${d.name} · NNUE Lab`);
   const job = useDatasetJob(d.id);
   const engines = useEngines();
   const networks = useNetworks();

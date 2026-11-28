@@ -14,6 +14,7 @@ import {
   type LiveGameView,
   type LiveMatchState,
 } from "@/arena";
+import { usePageTitle } from "@/app/pageTitle";
 import { Link, navigate, setQuery } from "@/app/router";
 import { toast } from "@/app/toast";
 import { EmptyState, Icon, ProgressBar, Spinner, Tooltip, useConfirm } from "@/components";
@@ -58,6 +59,7 @@ export function MatchDetail({ id }: { id: string }) {
 }
 
 function MatchView({ record, live }: { record: MatchRecord; live: LiveMatchState | null }) {
+  usePageTitle(`${record.config.name} · Arena`);
   const info = useParticipants(record.config);
   const confirm = useConfirm();
   const status = displayStatus(record, live);

@@ -307,6 +307,8 @@ test("titles, favicon and page not found", async ({ page, request }) => {
     ["#/help/blocks", / · Help · BoardForm$/],
     ["#/settings", /^Settings · BoardForm$/],
     ["#/engines/starter-engine-neuron", /^Neuron · Workshop · BoardForm$/],
+    // Detail pages name the record they show.
+    ["#/lab/networks/starter-network-hl128", /^Starter network \(128 SCReLU\) · NNUE Lab · BoardForm$/],
     ["#/no/such/page", /^Page not found · BoardForm$/],
   ] as const) {
     await page.goto("/" + hash);

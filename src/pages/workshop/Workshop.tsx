@@ -16,6 +16,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { usePageTitle } from "@/app/pageTitle";
 import { navigate, setQuery } from "@/app/router";
 import { dismissToast, toast } from "@/app/toast";
 import { DEFAULT_WORKSPACE, generateEvalSource, type BlocksEditorHandle } from "@/blocks";
@@ -491,15 +492,7 @@ export function Workshop({ stored, query }: { stored: EngineRecord; query: URLSe
     return () => window.removeEventListener("keydown", onKey, true);
   }, [draft, flushBlocks]);
 
-  useEffect(() => {
-    const before = document.title;
-    return () => {
-      document.title = before;
-    };
-  }, []);
-  useEffect(() => {
-    document.title = `${view.name} · Workshop · BoardForm`;
-  }, [view.name]);
+  usePageTitle(`${view.name} · Workshop`);
 
   // --- resizable split ----------------------------------------------------------------------
   const [storedWidth, setStoredWidth] = useSetting<number>(SIDE_WIDTH_KEY, DEFAULT_SIDE_WIDTH);

@@ -171,3 +171,11 @@ Measured with the in-browser trainer (see the WP-NNUE-VERIFY report):
   The run wizard warns and suggests a smaller batch or more epochs (`steps = ceil(train/batch) × epochs`).
 * As a rule of thumb, a network needs a few hundred thousand positions before it beats the
   material + piece-square fallback, and millions to compete with the hand-crafted evaluation.
+* A run that starts from a trained network (continue, widen) uses **1/50 of a preset's learning
+  rate** (Balanced: 2e-5). Measured with the starter network (HL 128, learned from 4.85M positions)
+  on 5k–600k positions of its own self-play, 300-game matches against the network it started from:
+  at 1e-3 the result was 110–215 Elo weaker at every size (a fresh optimizer moves every weight by
+  about one learning rate per step at first); at 2e-4 still 40–90 Elo weaker; at 2e-5 never weaker,
+  and +37 to +44 Elo with 600k positions. The estimate warns above 1e-4, and when the new data is
+  under a tenth of what the network has already learned from. At the gentle rate a widened
+  network's new neurons hardly come into play: widening pays off only with a lot of data.

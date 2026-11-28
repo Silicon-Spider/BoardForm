@@ -1,6 +1,7 @@
 // Live dashboard of one training run (#/lab/runs/:id): header with phase stepper and controls,
 // live progress, loss charts, network history, sample evaluations, settings and log.
 import { useMemo, useState } from "react";
+import { usePageTitle } from "@/app/pageTitle";
 import { Link, navigate } from "@/app/router";
 import { toast } from "@/app/toast";
 import { Icon } from "@/components";
@@ -76,6 +77,7 @@ function RunDashboardView({
   stale: boolean;
   livePoints: ReturnType<typeof useLivePoints>;
 }) {
+  usePageTitle(`${run.config.name} · NNUE Lab`);
   const networks = useNetworks();
   const engines = useEngines();
   const datasets = useDatasets();

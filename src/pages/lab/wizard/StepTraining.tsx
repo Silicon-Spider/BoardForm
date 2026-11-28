@@ -3,7 +3,7 @@ import { useMaxWorkers } from "@/app/preferences";
 import { threadSupport } from "@/nnue/parallel";
 import type { LrSchedule, TrainingHyperParams } from "@/types";
 import { formatPercent } from "@/utils/format";
-import { TRAINING_PRESETS, applyPreset, detectPreset } from "../model/wizard";
+import { FINE_TUNE_LR_FACTOR, TRAINING_PRESETS, applyPreset, detectPreset, isFineTune, presetHyper } from "../model/wizard";
 import { Field, NumberInput } from "../ui/common";
 import { LabIcon } from "../ui/icons";
 import { ChoiceCard, EstimateCard, StepSection, type EstimateState, type StepProps } from "./shared";
@@ -17,7 +17,9 @@ export function StepTraining({
 }: StepProps & { estimate: EstimateState; onUseSuggestion: (() => void) | null; suggestionText: string | null }) {
   const [maxWorkers] = useMaxWorkers();
   const h = state.hyper;
-  const preset = detectPreset(h);
+  // Continuing or widening a trained network: the presets use a gentler learning rate.
+  const fineTune = isFineTune(state.networkMode);
+  const preset = detectPreset(h, fineTune);
   const threads = threadSupport();
   const setH = (patch: Partial<TrainingHyperParams>) => update((s) => ({ ...s, hyper: { ...s.hyper, ...patch } }));
 
@@ -25,7 +27,11 @@ export function StepTraining({
     <div className="lab-step">
       <StepSection
         title="Preset"
-        description="Fills in all the numbers below. Change any of them afterwards."
+        description={
+          fineTune
+            ? `Fills in all the numbers below. Change any of them afterwards. Because this run starts from a trained network, the presets use 1/${Math.round(1 / FINE_TUNE_LR_FACTOR)} of their usual learning rate, so the first steps don't undo what it has learned.`
+            : "Fills in all the numbers below. Change any of them afterwards."
+        }
         aside={preset === "custom" ? <span className="badge badge-violet">Custom settings</span> : undefined}
       >
         <div className="lab-choice-grid three" role="radiogroup" aria-label="Training preset">
@@ -35,12 +41,12 @@ export function StepTraining({
               name="lab-preset"
               value={p.id}
               checked={preset === p.id}
-              onChange={() => update((s) => ({ ...s, hyper: applyPreset(s.hyper, p.id) }))}
+              onChange={() => update((s) => ({ ...s, hyper: applyPreset(s.hyper, p.id, fineTune) }))}
               title={p.label}
               description={p.description}
             >
               <span className="lab-choice-meta">
-                {p.hyper.epochs} epochs · batch {p.hyper.batchSize} · LR {p.hyper.learningRate}
+                {p.hyper.epochs} epochs · batch {p.hyper.batchSize} · LR {presetHyper(p, fineTune).learningRate}
               </span>
             </ChoiceCard>
           ))}

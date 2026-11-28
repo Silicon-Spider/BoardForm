@@ -8,8 +8,8 @@ import { Toaster } from "./toast";
 
 /**
  * Sets the route's default title ("Arena · BoardForm"). It renders before the page, so its effect
- * runs first and a page that sets a more specific title in its own effect (Workshop, Help,
- * Settings) wins.
+ * runs first and a page that names what it shows with usePageTitle() (the engine in the Workshop,
+ * a help topic, a match, a network...) wins.
  */
 function DocumentTitle({ path }: { path: string }) {
   useEffect(() => {

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { datasetsRepo, enginesRepo, networksRepo } from "@/storage/repos";
-import { makeDataset, resetStorage } from "@/storage/test-utils";
+import { makeDataset, makeNetwork, resetStorage } from "@/storage/test-utils";
 import { createNetwork } from "@/nnue/init";
 import { networkFileSize, parseNetworkFile, quantizeNetwork } from "@/nnue/format";
 import { evaluateQuantized } from "@/nnue/reference";
@@ -183,5 +183,34 @@ describe("validateConfig / estimate", () => {
     const empty = await lab.training.estimate(runConfig());
     expect(empty).toMatchObject({ positions: 0, stepsPerEpoch: 0, totalSteps: 0 });
     expect(empty.warnings[0]).toMatch(/no positions/);
+  });
+
+  it("advises on runs that start from a trained network", async () => {
+    const lab = createLabService(testDeps());
+    await datasetsRepo.put(makeDataset("big", { positions: 1_000_000 }));
+    await datasetsRepo.put(makeDataset("small", { positions: 10_000 }));
+    // Seven epochs over 5 million positions, like the starter network; and one of unknown history.
+    await networksRepo.put(makeNetwork("trained", { stats: { positionsSeen: 35_000_000, epochs: 7, trainLoss: 0.007, valLoss: 0.007 } }));
+    await networksRepo.put(makeNetwork("imported", { stats: { positionsSeen: 0, epochs: 0, trainLoss: null, valLoss: null } }));
+    const estimate = (network: ReturnType<typeof runConfig>["network"], dataset: string, learningRate: number) =>
+      lab.training.estimate(runConfig({ network, data: { datasetIds: [dataset], selfPlay: null }, hyper: { ...runConfig().hyper, batchSize: 64, epochs: 12, learningRate } }));
+
+    // A new network's learning rate and a little data: both pieces of advice.
+    const risky = await estimate({ mode: "continue", networkId: "trained" }, "small", 0.001);
+    expect(risky.warnings).toHaveLength(2);
+    expect(risky.warnings[0]).toMatch(/learning rate of 0\.001 is high for a network that is already trained.*Around 0\.00002 is a safe choice/);
+    expect(risky.warnings[1]).toMatch(/About 10,000 new positions are few next to the 5 million this network has already learned from/);
+    // Widening starts from the same trained weights.
+    const widened = await estimate({ mode: "widen", networkId: "trained", newHidden: 64 }, "small", 0.001);
+    expect(widened.warnings).toHaveLength(2);
+
+    // A gentle rate and plenty of data: nothing to say.
+    expect((await estimate({ mode: "continue", networkId: "trained" }, "big", 0.00002)).warnings).toEqual([]);
+    // Unknown history: only the note about a small amount of data.
+    const imported = await estimate({ mode: "continue", networkId: "imported" }, "small", 0.00002);
+    expect(imported.warnings).toEqual([expect.stringMatching(/Only about 10,000 positions — too few to teach a trained network much/)]);
+    // A new network keeps its own advice and is never told to lower a normal learning rate.
+    const fresh = await estimate({ mode: "new", hidden: 64, activation: 1 }, "small", 0.001);
+    expect(fresh.warnings).toEqual([expect.stringMatching(/few hundred thousand positions/)]);
   });
 });

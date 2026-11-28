@@ -36,13 +36,13 @@ export function ResultsTable({ record, info, onOpen }: { record: MatchRecord; in
         <table className="table arena-results" data-testid="arena-results">
           <thead>
             <tr>
-              <th className="num">#</th>
+              <th className="num arena-col-index">#</th>
               <th>White</th>
               <th>Black</th>
               <th>Result</th>
               <th>Ending</th>
-              <th className="num">Plies</th>
-              <th>Opening</th>
+              <th className="num arena-col-extra">Plies</th>
+              <th className="arena-col-extra">Opening</th>
             </tr>
           </thead>
           <tbody>
@@ -69,7 +69,7 @@ export function ResultsTable({ record, info, onOpen }: { record: MatchRecord; in
                   title={gameId ? "Replay this game" : undefined}
                   data-testid="arena-result-row"
                 >
-                  <td className="num faint">{summary.index + 1}</td>
+                  <td className="num faint arena-col-index">{summary.index + 1}</td>
                   <td>
                     <span className={"arena-engine-cell" + (wp === 1 ? " arena-winner" : "")}>
                       <EngineDot color={info.colors[white]} />
@@ -89,8 +89,8 @@ export function ResultsTable({ record, info, onOpen }: { record: MatchRecord; in
                     {describeTermination(summary.termination, summary.result)}
                     {detail && (summary.termination === "engine-error" || summary.termination === "illegal-move") && <Icon name="info" size={12} className="arena-ending-info" />}
                   </td>
-                  <td className="num">{summary.plies}</td>
-                  <td className="arena-opening truncate" title={summary.opening ?? undefined}>
+                  <td className="num arena-col-extra">{summary.plies}</td>
+                  <td className="arena-opening arena-col-extra truncate" title={summary.opening ?? undefined}>
                     {summary.opening ?? <span className="faint">Start position</span>}
                   </td>
                 </tr>

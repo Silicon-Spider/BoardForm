@@ -6,6 +6,7 @@
 // ./markdown.ts. Sections are addressed as #/help/<topic>?section=<anchor> because the router owns
 // the URL hash; the page scrolls to them itself.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePageTitle } from "@/app/pageTitle";
 import { navigate, setQuery, type PageProps } from "@/app/router";
 import { Icon } from "@/components";
 import { HelpArticle } from "./HelpArticle";
@@ -150,13 +151,7 @@ export default function HelpPage({ params, query }: PageProps) {
   }, [mobileSearch]);
 
   // The window title follows the topic.
-  useEffect(() => {
-    const previous = document.title;
-    document.title = topic ? `${topicTitle(topic)} · Help · BoardForm` : "Help · BoardForm";
-    return () => {
-      document.title = previous;
-    };
-  }, [topic]);
+  usePageTitle(topic ? `${topicTitle(topic)} · Help` : null);
 
   /** A section link inside this topic: scroll there and remember it in the URL (no new history entry). */
   const goToSection = useCallback(

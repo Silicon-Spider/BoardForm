@@ -66,6 +66,13 @@ All along, the wizard shows an **estimate per cycle** — positions, steps per e
 
 Both are on every network's menu on the Networks page, and a run's page offers **Continue training the newest network** and **Widen the newest network**.
 
+A trained network is easy to spoil, so these runs are tuned differently from a new network:
+
+- **A gentle learning rate.** When a run starts from a trained network, the presets use 1/50 of their usual learning rate (Balanced: 0.00002 instead of 0.001). At the usual rate the first optimizer steps move every weight so far that much of what the network knew is gone before the new data has taught it anything. Measured with the starter network on up to 600 000 new positions: the usual rate made it 110–215 Elo *weaker* than before, a fifth of it still 40–90 Elo weaker, and 1/50 never lost strength in these tests. The estimate warns when the learning rate is above 0.0001.
+- **Enough new data.** A little data cannot teach a trained network much. The starter network learned from about 5 million positions; 600 000 new ones (at the gentle rate) made it some 40 Elo stronger at best, and with 200 000 or fewer there was no measurable change. The estimate tells you when the new data is small next to what the network has already learned from.
+- **Widening needs the most data.** The new neurons start without influence and only gain it slowly at the gentle rate, so a widened network first plays like the old one. Its extra capacity pays off with millions of positions, not with thousands.
+- **Check the result.** When a run ends with a network that scores worse on its held-out positions than the one it started from, the run's page says so; the network you started from is never changed. A [loop with a gating match](#the-reinforcement-loop-and-gating) keeps a new network only when it beats the previous one.
+
 ### The reinforcement loop and gating
 
 With **Repeat self-play and training**, a run works in cycles — a number of them, or **until I stop it**. Turn on **Self-play with the newest network after the first cycle** and better play makes better data, which makes a better network. **Data kept for training** decides whether each cycle trains on the games of all cycles or only the newest ones.

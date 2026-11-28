@@ -399,10 +399,17 @@ At most 3 toasts show (2 at ≤600 px); older ones fold into a "+N more" pill.
 `@/utils/localData`: `clearLocalAppData()` removes every `cb.*` localStorage key except `cb.theme`
 (Delete all data calls it).
 
+### `@/app/pageTitle` (architect)
+
+`usePageTitle(title | null)`: a page names what it shows in the window title, e.g.
+``usePageTitle(`${engine.name} · Workshop`)`` → "Classic · Workshop · BoardForm". Pass null while the record
+is loading; the route default (`routes.ts`) shows then, and comes back by itself when the page goes away.
+Pages never write `document.title` themselves.
+
 ## 6. UI
 
 Routes (hash router in `src/app/router.ts`; the route table, default page titles and `resolveRoute()`
-are in `src/app/routes.ts`):
+are in `src/app/routes.ts`; pages refine the title with `usePageTitle()`):
 
 | Route | Page |
 |---|---|
