@@ -26,8 +26,12 @@
 //   have changed in between (all data deleted, "Restore starter engines" clearing the flags).
 // Once seeded, deleting the starter engines does not bring them back (until clearAllData() or
 // "Restore starter engines").
+//
+// A third pass keeps the built-in starters current: a starter whose source is exactly one that an
+// earlier version of the app shipped (the user never edited it) gets the current source. See
+// OUTDATED_STARTER_SOURCES; flag "upgraded.starters.v1" (cleared by importBackup()).
 
-import type { EngineRecord, NetworkDataRecord, NetworkRecord } from "@/types";
+import type { EngineKind, EngineRecord, NetworkDataRecord, NetworkRecord } from "@/types";
 import { withTransaction } from "./db";
 import { emitChanges, type ChangeEvent } from "./events";
 import { newId } from "./id";
@@ -38,6 +42,8 @@ import { settingsRepo } from "./repos";
 export const SEED_FLAG_KEY = "seeded.v1";
 /** Settings key set (to true) once the starter network and its engine were created. */
 export const NETWORK_SEED_FLAG_KEY = "seeded.network.v1";
+/** Settings key set once outdated copies of the starter engines were brought up to date. */
+export const STARTER_UPGRADE_FLAG_KEY = "upgraded.starters.v1";
 /** Fixed ids of the starter network and of the NNUE engine that uses it. */
 export const STARTER_NETWORK_ID = "starter-network-hl128";
 export const STARTER_NNUE_ENGINE_ID = "starter-engine-neuron";
@@ -92,6 +98,7 @@ class SeedPart {
 }
 
 const enginesPart = new SeedPart(seedEngines);
+const upgradePart = new SeedPart(upgradeStarters);
 const networkPart = new SeedPart(seedNetwork);
 
 /**
@@ -107,6 +114,7 @@ export async function ensureSeeded(): Promise<void> {
   // First run only, and not awaited: Firefox may show a permission prompt and resolve only once
   // the user answers it. The result does not matter — the app works either way.
   if (created) void requestPersistentStorage();
+  await upgradePart.run(now);
   await networkPart.run(now);
 }
 
@@ -116,7 +124,20 @@ export async function ensureSeeded(): Promise<void> {
  * shows "loading" rather than an empty library while the starter engines are being created.
  */
 export function whenSeeded(): Promise<void> {
-  return enginesPart.idle();
+  return Promise.all([enginesPart.idle(), upgradePart.idle()]).then(noop);
+}
+
+/**
+ * Brings outdated copies of the starter engines up to date again (importBackup() calls it: a backup
+ * made by an earlier version may bring them back). Never rejects.
+ */
+export async function upgradeOutdatedStarters(): Promise<void> {
+  try {
+    await settingsRepo.remove(STARTER_UPGRADE_FLAG_KEY);
+    await upgradePart.run(Date.now());
+  } catch (err) {
+    console.warn("[storage] Could not update the starter engines; the next start tries again.", err);
+  }
 }
 
 async function flagSet(key: string): Promise<boolean> {
@@ -346,6 +367,70 @@ async function loadStarterNetwork(now: number): Promise<StarterNetwork | null> {
  * Writes the starter engines and their flag atomically — unless the flag is set by now (another
  * tab won the race). True when they were written.
  */
+// ------------------------------------------------------------------- outdated starters
+
+/**
+ * Sources that earlier versions of the app seeded, by hash (fnv1a of the text with "\r\n" read as
+ * "\n"). Add the hash of the old source here whenever a starter's stored source changes.
+ */
+const OUTDATED_STARTER_SOURCES: ReadonlyArray<{ kind: EngineKind; file: string; hashes: readonly string[]; current: () => Promise<string | undefined> }> = [
+  {
+    // Sprout (engine/variants/scratch-minimal/main.ts). Since 2026-11-03 a search that is stopped
+    // early reports its total node count and the line of the move it plays.
+    kind: "scratch",
+    file: "main.ts",
+    hashes: ["a29b8b8c", "4c3698e4"],
+    current: async () => (await import("@/engine-host/templates")).scratchFiles("minimal")["main.ts"],
+  },
+];
+
+/** 32-bit FNV-1a of `text` (UTF-16 code units, "\r\n" counted as "\n") as 8 hex digits. */
+export function sourceHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 13 && text.charCodeAt(i + 1) === 10) continue;
+    h ^= c;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+/**
+ * The upgrade pass: built-in starters whose single source file is an outdated version get the
+ * current one (and lose their build, so they are rebuilt). updatedAt stays: nothing the user did
+ * changed. True when an engine was upgraded.
+ */
+async function upgradeStarters(): Promise<boolean> {
+  if (await flagSet(STARTER_UPGRADE_FLAG_KEY)) return false;
+  const current = new Map<(typeof OUTDATED_STARTER_SOURCES)[number], string | undefined>();
+  for (const u of OUTDATED_STARTER_SOURCES) current.set(u, await u.current());
+  const upgraded: string[] = [];
+  await withTransaction("update the starter engines", ["engines", "settings"], "readwrite", async (tx) => {
+    const settings = tx.objectStore("settings");
+    const flag = await settings.get(STARTER_UPGRADE_FLAG_KEY);
+    if (flag !== undefined && Boolean(flag.value)) return;
+    const store = tx.objectStore("engines");
+    for (const e of await store.getAll()) {
+      if (!e.builtin || !e.files) continue;
+      const names = Object.keys(e.files);
+      for (const u of OUTDATED_STARTER_SOURCES) {
+        const text = e.files[u.file];
+        const next = current.get(u);
+        if (e.kind !== u.kind || names.length !== 1 || typeof text !== "string" || !next) continue;
+        if (!u.hashes.includes(sourceHash(text))) continue;
+        await store.put({ ...e, files: { [u.file]: next }, build: null });
+        upgraded.push(e.id);
+      }
+    }
+    await settings.put({ key: STARTER_UPGRADE_FLAG_KEY, value: true });
+  });
+  emitChanges([...upgraded.map((id): ChangeEvent => ({ store: "engines", id, op: "put" })), { store: "settings", id: STARTER_UPGRADE_FLAG_KEY, op: "put" }]);
+  return upgraded.length > 0;
+}
+
+// ------------------------------------------------------------------- writes
+
 async function writeStarterEngines(engines: EngineRecord[]): Promise<boolean> {
   const wrote = await withTransaction("create the starter engines", ["engines", "settings"], "readwrite", async (tx) => {
     const settings = tx.objectStore("settings");

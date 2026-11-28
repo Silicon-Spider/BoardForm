@@ -22,8 +22,13 @@ function stripPrefix(map: Record<string, string>, prefix: string): Record<string
   return out;
 }
 
-/** Bump whenever engine/template changes in a way that should rebuild eval-only engines. */
-export const TEMPLATE_VERSION = 1;
+/**
+ * Bump whenever engine/template changes. Blocks / Eval code / NNUE engines rebuild with the new
+ * files anyway (their source hash changes); a Full code engine, which has its own copy of every
+ * file, then shows a note that the template was updated.
+ *   2: the search stops once a forced mate is proven, also without a time limit.
+ */
+export const TEMPLATE_VERSION = 2;
 
 /** Canonical template files keyed by file name, e.g. "main.ts", "eval.ts". */
 export const templateFiles: Readonly<Record<string, string>> = Object.freeze(stripPrefix(templateGlob, "/engine/template/"));

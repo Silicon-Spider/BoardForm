@@ -6,8 +6,21 @@ import type { EngineRecord } from "@/types";
 import type { EngineDraft } from "./draft";
 import { blocksPatch } from "./records";
 
-/** `editorRef` lets the Workshop take the newest edit at once (flush) before it saves or builds. */
-export function BlocksMain({ view, draft, editorRef }: { view: EngineRecord; draft: EngineDraft; editorRef?: Ref<BlocksEditorHandle> }) {
+/**
+ * `editorRef` lets the Workshop take the newest edit at once (flush) before it saves or builds.
+ * `onShowCode` opens the Generated code tab at a line ("Show this term's code" on a block).
+ */
+export function BlocksMain({
+  view,
+  draft,
+  editorRef,
+  onShowCode,
+}: {
+  view: EngineRecord;
+  draft: EngineDraft;
+  editorRef?: Ref<BlocksEditorHandle>;
+  onShowCode?(line: number): void;
+}) {
   const regenerated = useRef(false);
 
   // Code stored by an older generator (or no code at all) is regenerated once when the engine
@@ -35,6 +48,7 @@ export function BlocksMain({ view, draft, editorRef }: { view: EngineRecord; dra
         ref={editorRef}
         workspace={workspace}
         onChange={(ws, code) => draft.edit(blocksPatch(draft.view, ws, code, GENERATOR_VERSION))}
+        onShowCode={onShowCode}
       />
     </div>
   );

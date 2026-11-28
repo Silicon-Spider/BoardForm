@@ -144,7 +144,7 @@ export function WorkshopHeader({ view, save, buildPill, building, menu, onRename
             </button>
           </Tooltip>
         )}
-        <Link to={`/play?engine=${encodeURIComponent(view.id)}`} className="btn" title="Play a game against this engine">
+        <Link to={`/play?engine=${encodeURIComponent(view.id)}&setup=1`} className="btn" title="Set up a game against this engine: choose its limits, then start">
           Play
         </Link>
         <Link to={`/arena?new=1&engines=${encodeURIComponent(view.id)}`} className="btn" title="Start a match with this engine">

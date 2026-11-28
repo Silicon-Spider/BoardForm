@@ -47,6 +47,9 @@ function onProgress(trainer: TrainerLike, hook: (p: TrainProgress) => void): Tra
   };
 }
 
+/** Statuses after which the run's controller winds down and exits. */
+const ENDED: ReadonlySet<TrainingRunStatus> = new Set(["finished", "error", "stopped", "paused"]);
+
 async function waitStatus(id: string, statuses: TrainingRunStatus[], timeoutMs = 30_000): Promise<TrainingRunRecord> {
   let last: TrainingRunRecord | undefined;
   await until(
@@ -57,6 +60,13 @@ async function waitStatus(id: string, statuses: TrainingRunStatus[], timeoutMs =
     timeoutMs,
     `status ${statuses.join("/")} (last: ${last?.status})`,
   );
+  // The status can be stored (by a throttled save) before the run's last writes — its final log
+  // line, the checkpoint clean-up, releasing its lock. The controller clears the live state and
+  // releases the lock together as its very last step, so wait for that and read the record again.
+  if (last && ENDED.has(last.status)) {
+    await until(() => getLiveRun(id) === null, timeoutMs, "the run to wind down");
+    last = await runsRepo.get(id);
+  }
   return last as TrainingRunRecord;
 }
 

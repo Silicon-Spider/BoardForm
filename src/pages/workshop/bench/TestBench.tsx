@@ -24,6 +24,11 @@ export interface TestBenchProps {
   /** Whether the Test tab is on screen (keeps the console scrolled, etc.). */
   visible: boolean;
   onShowBuildLog(): void;
+  /**
+   * Set for Blocks, Eval code and NNUE engines: their main.ts (and so the name the engine reports)
+   * is the template's, which they cannot edit, so the status shows the engine's own name instead.
+   */
+  templateEngineName?: string;
 }
 
 function capsSummary(c: NonNullable<ReturnType<EngineSession["getState"]>["caps"]>): string {
@@ -31,7 +36,7 @@ function capsSummary(c: NonNullable<ReturnType<EngineSession["getState"]>["caps"
   return [on(c.eval, "eval"), on(c.trace, "breakdown"), on(c.perft, "perft"), on(c.nnue, "NNUE"), on(c.setOption, "options")].filter(Boolean).join(" · ") || "search only";
 }
 
-function EngineStatus({ session, onShowBuildLog }: { session: EngineSession; onShowBuildLog(): void }) {
+function EngineStatus({ session, onShowBuildLog, templateEngineName }: { session: EngineSession; onShowBuildLog(): void; templateEngineName?: string }) {
   const s = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   if (s.phase === "starting") {
     return (
@@ -45,8 +50,14 @@ function EngineStatus({ session, onShowBuildLog }: { session: EngineSession; onS
     return (
       <div className="workshop-engine-status ready" role="status">
         <span className="workshop-status-dot ok" aria-hidden="true" />
-        <span className="grow truncate" title={`ABI v${s.caps.abiVersion}${s.caps.stopFlag ? " · instant stop" : " · stop restarts the engine"}`}>
-          <strong>{s.caps.name ?? "Engine"}</strong> <span className="muted">running · {capsSummary(s.caps)}</span>
+        <span
+          className="grow truncate"
+          title={
+            (templateEngineName && s.caps.name ? `Built on the engine template, which reports itself as “${s.caps.name}”. ` : "") +
+            `ABI v${s.caps.abiVersion}${s.caps.stopFlag ? " · instant stop" : " · stop restarts the engine"}`
+          }
+        >
+          <strong>{templateEngineName || s.caps.name || "Engine"}</strong> <span className="muted">running · {capsSummary(s.caps)}</span>
         </span>
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => session.restart("restarted by you")} title="Start a fresh engine instance">
           <Icon name="reset" size={14} /> Restart
@@ -143,7 +154,7 @@ function FenField({ fen, onApply }: { fen: string; onApply(fen: string): void })
   );
 }
 
-export const TestBench = memo(function TestBench({ session, family, visible, onShowBuildLog }: TestBenchProps) {
+export const TestBench = memo(function TestBench({ session, family, visible, onShowBuildLog, templateEngineName }: TestBenchProps) {
   const boardProps = useBoardProps();
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const runner = useJobRunner(session);
@@ -193,7 +204,7 @@ export const TestBench = memo(function TestBench({ session, family, visible, onS
 
   return (
     <div className="workshop-bench">
-      <EngineStatus session={session} onShowBuildLog={onShowBuildLog} />
+      <EngineStatus session={session} onShowBuildLog={onShowBuildLog} templateEngineName={templateEngineName} />
 
       <div className="workshop-position">
         <div className="workshop-board-wrap">

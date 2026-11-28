@@ -177,5 +177,7 @@ Measured with the in-browser trainer (see the WP-NNUE-VERIFY report):
   at 1e-3 the result was 110–215 Elo weaker at every size (a fresh optimizer moves every weight by
   about one learning rate per step at first); at 2e-4 still 40–90 Elo weaker; at 2e-5 never weaker,
   and +37 to +44 Elo with 600k positions. The estimate warns above 1e-4, and when the new data is
-  under a tenth of what the network has already learned from. At the gentle rate a widened
-  network's new neurons hardly come into play: widening pays off only with a lot of data.
+  under a tenth of what the network has already learned from. Widened to HL 256 and trained the
+  same way: +22 / +66 Elo with 200k / 600k positions. A higher learning rate for the new neurons
+  only (10× / 50× the rate of the old ones) made the widened network weaker (−17 to −34 Elo at 10×,
+  about −220 at 50×), so every weight trains at the same rate.

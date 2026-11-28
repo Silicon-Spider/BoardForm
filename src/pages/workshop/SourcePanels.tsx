@@ -1,12 +1,13 @@
 // Read-only code panels: the template files an eval / nnue engine builds with ("Engine source")
 // and the eval.ts generated from a blocks engine ("Generated code"). Trying to type in them
 // highlights the note above the editor, which says why and offers an editable copy.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components";
 import { diagnosticsForFile } from "@/components/code";
 import { templateFiles } from "@/engine-host";
 import type { CompileDiagnostic } from "@/types";
 import { CodePane } from "./CodePane";
+import { generatedTerms } from "./format";
 import type { RevealTarget } from "./types";
 
 /** What each template file is for (docs/ENGINE_TEMPLATE.md). */
@@ -123,8 +124,41 @@ export function EngineSource({
 
 export function GeneratedCode({ code, diagnostics, reveal, onConvert }: { code: string; diagnostics: CompileDiagnostic[]; reveal: RevealTarget | null; onConvert(): void }) {
   const [nudged, nudge] = useNudge();
+  const id = useId();
+  const terms = useMemo(() => generatedTerms(code), [code]);
+  // "Go to term" reveals a line itself; a reveal from outside (a block's menu, the build log) that
+  // arrives later wins again.
+  const [local, setLocal] = useState<{ line: number; nonce: number } | null>(null);
+  const outside = reveal && reveal.target === "generated" ? reveal.reveal : undefined;
+  useEffect(() => setLocal(null), [outside?.nonce]);
   return (
     <div className="workshop-source">
+      {terms.length > 0 && (
+        <div className="workshop-source-head">
+          <label htmlFor={id} className="small muted">
+            Go to term
+          </label>
+          <select
+            id={id}
+            className="select select-sm"
+            value=""
+            onChange={(e) => {
+              const line = Number(e.target.value);
+              if (line > 0) setLocal({ line, nonce: Date.now() });
+            }}
+          >
+            <option value="" disabled>
+              {terms.length} term{terms.length === 1 ? "" : "s"} — choose one
+            </option>
+            {terms.map((t) => (
+              <option key={t.index} value={t.line}>
+                {t.index}. {t.name}
+              </option>
+            ))}
+          </select>
+          <span className="small muted truncate">Tip: right-click a block and choose “Show this term's code”.</span>
+        </div>
+      )}
       <ReadOnlyNote nudged={nudged} headline="This code is generated: edit the blocks to change it.">
         eval.ts generated from your blocks — read-only, updates as you edit.{" "}
         <button type="button" className="workshop-linkbtn" onClick={onConvert}>
@@ -137,7 +171,7 @@ export function GeneratedCode({ code, diagnostics, reveal, onConvert }: { code: 
         readOnly
         onReadOnlyEdit={nudge}
         diagnostics={diagnosticsForFile(diagnostics, "eval.ts")}
-        revealLine={reveal && reveal.target === "generated" ? reveal.reveal : undefined}
+        revealLine={local ? { line: local.line, column: 1, nonce: local.nonce } : outside}
         aria-label="Generated eval.ts (read-only)"
       />
     </div>

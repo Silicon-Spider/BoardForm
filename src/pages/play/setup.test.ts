@@ -141,6 +141,12 @@ describe("query parameters", () => {
     expect(i.setup?.black).toMatchObject({ player: "engine", engineId: "c" });
   });
 
+  it("?engine=<id>&setup=1: the same game, but the form opens first", () => {
+    const i = intentFromQuery(new URLSearchParams("engine=c&setup=1"), base, engines);
+    expect(i.autostart).toBe(false);
+    expect(i.setup?.black).toMatchObject({ player: "engine", engineId: "c" });
+  });
+
   it("?white & ?black, with a FEN", () => {
     const fen = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1";
     const i = intentFromQuery(new URLSearchParams({ white: "b", black: "a", fen }), base, engines);

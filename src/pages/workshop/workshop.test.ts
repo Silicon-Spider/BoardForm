@@ -5,12 +5,13 @@ import { Chess } from "chess.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChessGame, START_FEN, validateFen } from "@/chess";
 import { DEFAULT_WORKSPACE, GENERATOR_VERSION, generateEvalSource } from "@/blocks";
+import { generateEval } from "@/blocks/generator";
 import { assembleSources, sourceHashOf } from "@/engine-host/build";
 import { TEMPLATE_VERSION, defaultFilesFor, templateFiles } from "@/engine-host/templates";
 import type { CompileResult, EngineRecord } from "@/types";
 import { EngineDraft } from "./draft";
 import { closeTab, importSpecifier, importersOf, newFileContents, openTab, pruneTabs, renameInFiles, renameTab, renameWithImports, resolveSpecifier, sortPaths, withExtension, withoutFile } from "./files";
-import { fenShapeProblem, groupDigits, numberedLine, signedInt, whitePovScore } from "./format";
+import { fenShapeProblem, generatedTerms, groupDigits, numberedLine, signedInt, whitePovScore } from "./format";
 import { BENCH_POSITIONS, PERFT_SUITE, PRESET_POSITIONS, expectedPerft, perftSuiteNodes } from "./positions";
 import { buildPillFor } from "./status";
 import { missingRequiredExports, type BuildRun, type EngineBuildState } from "./build-store";
@@ -375,6 +376,18 @@ describe("formatting", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+
+describe("generated code navigation", () => {
+  it("lists the terms of a generated eval.ts with the line where each starts", () => {
+    const g = generateEval(DEFAULT_WORKSPACE);
+    const terms = generatedTerms(g.code);
+    expect(terms.map((t) => t.name)).toEqual(g.terms);
+    expect(terms.map((t) => t.index)).toEqual(g.terms.map((_, i) => i + 1));
+    // The same lines the generator reports for "Show this term's code".
+    expect(terms.map((t) => t.line)).toEqual(g.termLines);
+    expect(generatedTerms("export function evaluate(): i32 { return 0; }")).toEqual([]);
+  });
+});
 
 describe("EngineDraft", () => {
   beforeEach(() => {

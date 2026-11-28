@@ -21,6 +21,11 @@ export interface BlocksEditorProps {
   className?: string;
   /** Imperative handle (React 19 ref prop), see BlocksEditorHandle. */
   ref?: Ref<BlocksEditorHandle>;
+  /**
+   * Adds "Show this term's code" to the right-click menu of term blocks (and the blocks inside
+   * them); called with the 1-based line in the generated eval.ts where the term starts.
+   */
+  onShowCode?(line: number): void;
 }
 
 export interface BlocksEditorHandle {
@@ -34,11 +39,14 @@ export interface BlocksEditorHandle {
 
 type Status = { kind: "loading" } | { kind: "ready" } | { kind: "failed"; message: string };
 
-export function BlocksEditor({ workspace, onChange, readOnly = false, className, ref }: BlocksEditorProps): JSX.Element {
+export function BlocksEditor({ workspace, onChange, readOnly = false, className, ref, onShowCode }: BlocksEditorProps): JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<EditorController | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const onShowCodeRef = useRef(onShowCode);
+  onShowCodeRef.current = onShowCode;
+  const hasShowCode = !!onShowCode;
   useImperativeHandle(ref, () => ({ flush: () => controllerRef.current?.flush() }), []);
   // The newest workspace (from props or from our own edits) — used when the editor is re-created.
   const latestRef = useRef<object>(workspace);
@@ -65,6 +73,7 @@ export function BlocksEditor({ workspace, onChange, readOnly = false, className,
           onDiagnostics: setResult,
           onLoadProblem: setLoadProblem,
           onEmptyChange: setEmpty,
+          onShowCode: hasShowCode ? (line) => onShowCodeRef.current?.(line) : undefined,
         });
         controllerRef.current = controller;
         setStatus({ kind: "ready" });
@@ -77,7 +86,7 @@ export function BlocksEditor({ workspace, onChange, readOnly = false, className,
       controller?.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
     };
-  }, [readOnly]);
+  }, [readOnly, hasShowCode]);
 
   useEffect(() => {
     if (workspace === latestRef.current) return;

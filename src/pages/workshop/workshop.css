@@ -899,6 +899,10 @@ button.workshop-diag:hover {
 .workshop-source-head .select {
   flex: none;
 }
+.workshop-source-head label {
+  flex: none;
+  white-space: nowrap;
+}
 .workshop-source-note {
   flex: none;
   display: flex;

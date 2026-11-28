@@ -66,6 +66,25 @@ describe("DEFAULT_WORKSPACE", () => {
     for (const m of modules) expect(["position", "types", "bitboard", "evalkit", "trace"]).toContain(m);
   });
 
+  it("puts the terms first, the tables last, and says where each term starts", () => {
+    const r = generateEval(DEFAULT_WORKSPACE);
+    const lines = r.code.split("\n");
+    const at = (prefix: string) => lines.findIndex((l) => l.startsWith(prefix));
+    // header → imports → terms → evaluate() → tables and helpers
+    expect(at("import ")).toBeLessThan(at("// ── Term 1: Material"));
+    expect(at("export function evaluate(")).toBeLessThan(at("// ── Tables and helpers used by the terms above"));
+    expect(at("// ── Tables and helpers used by the terms above")).toBeLessThan(at("const PST_1: StaticArray<i32> = ["));
+    // One line and one block id per term; each line is that term's heading.
+    expect(r.termLines).toHaveLength(r.terms.length);
+    r.termLines!.forEach((line, i) => expect(lines[line - 1]).toMatch(new RegExp(`^// ── Term ${i + 1}: ${r.terms[i]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `)));
+    expect(r.termBlockIds).toHaveLength(r.terms.length);
+    expect(new Set(r.termBlockIds).size).toBe(r.terms.length);
+    expect(r.termBlockIds!.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+    // Without tables there is no tables heading.
+    const plain = generateEval(workspace([block("cb_evaluation", { inputs: { TERMS: term("One", [block("cb_add", { fields: { OP: "ADD" }, inputs: { VALUE: num(1) } })]) } })]));
+    expect(plain.code).not.toContain("Tables and helpers");
+  });
+
   it("is frozen, JSON-serialisable and deterministic", () => {
     expect(Object.isFrozen(DEFAULT_WORKSPACE)).toBe(true);
     const copy = JSON.parse(JSON.stringify(DEFAULT_WORKSPACE)) as object;

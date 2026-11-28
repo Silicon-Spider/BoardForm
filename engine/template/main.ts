@@ -29,7 +29,7 @@ import { MOVE_NONE } from "./types";
 import { nnueAlloc, nnueLoad, nnueReady } from "./nnue";
 
 /** Shown by cb_name. Change it to give your engine its own name. */
-const ENGINE_NAME: string = "BoardForm Template 1.0";
+const ENGINE_NAME: string = "BoardForm Template 1.1";
 
 let pos = new Position();
 let spare = new Position();

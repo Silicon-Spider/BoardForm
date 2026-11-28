@@ -564,7 +564,7 @@ export function Workshop({ stored, query }: { stored: EngineRecord; query: URLSe
   let main: ReactNode;
   switch (kind) {
     case "blocks":
-      main = <BlocksMain view={view} draft={draft} editorRef={blocksRef} />;
+      main = <BlocksMain view={view} draft={draft} editorRef={blocksRef} onShowCode={(line) => openLocation("eval.ts", line, 1)} />;
       break;
     case "eval":
     case "nnue":
@@ -653,6 +653,7 @@ export function Workshop({ stored, query }: { stored: EngineRecord; query: URLSe
                 family={kind === "blocks" || kind === "eval" || kind === "nnue" || kind === "full" ? "template" : "custom"}
                 visible={activeSide === "test" && !(narrow && active === "editor")}
                 onShowBuildLog={showBuildLog}
+                templateEngineName={kind === "blocks" || kind === "eval" || kind === "nnue" ? view.name : undefined}
               />
             ))}
             {pane("code", () => (

@@ -15,6 +15,7 @@ import { DB_VERSION, StorageError, withTransaction, type StoreValue } from "./db
 import { emitChanges, type ChangeEvent } from "./events";
 import { newId } from "./id";
 import { chunkId, enginesRepo, networksRepo, putMany, readStoreInBatches } from "./repos";
+import { upgradeOutdatedStarters } from "./seed";
 import { STORE_NAMES, type StoreName } from "./stores";
 
 export const BACKUP_FORMAT = "boardform-backup";
@@ -179,6 +180,8 @@ export async function importBackup(file: Blob): Promise<StoreCounts> {
       counts[store] += batch.length;
     }
   }
+  // A backup made by an earlier version may hold outdated, unedited starter engines.
+  if (counts.engines > 0) await upgradeOutdatedStarters();
   return counts;
 }
 

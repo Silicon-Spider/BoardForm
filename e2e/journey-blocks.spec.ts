@@ -409,17 +409,16 @@ async function buildSeventhRankEngine(page: Page, name: string): Promise<{ engin
   await dropTermFirst(page, recipe);
 
   // Autosave stores it as the Evaluation block's first term, fully connected.
-  await expect.poll(async () => describeTerm((await storedBlocks(page, engineId)).first), { timeout: 15_000 }).toBe("Pawn on our 7th rank: if US PAWN on US rank 7 do ADD 20");
+  // The starter evaluation already has a term of that name, so the new one is numbered.
+  await expect.poll(async () => describeTerm((await storedBlocks(page, engineId)).first), { timeout: 15_000 }).toBe("Pawn on our 7th rank 2: if US PAWN on US rank 7 do ADD 20");
   let stored = await storedBlocks(page, engineId);
   expect(stored.tops).toEqual(["cb_evaluation"]);
   expect(stored.terms).toHaveLength(11);
   const termId = stored.first!.id;
-  // The starter evaluation already has a term of that name: the editor says so.
-  await expect(blocksPill(page)).toHaveText("1 warning");
-  expect(await problems(page)).toContain("Another term is also called “Pawn on our 7th rank”");
+  await expect(blocksPill(page)).toHaveText("11 terms · no problems");
 
   // Name it and set the bonus to 1, keeping "pawns" and "7th".
-  await typeInField(page, termId, /^Pawn on our 7th rank$/, "My pawn bonus");
+  await typeInField(page, termId, /^Pawn on our 7th rank 2$/, "My pawn bonus");
   await typeInField(page, termId, /^20$/, "1");
   await expect(blocksPill(page)).toHaveText("11 terms · no problems");
   await expect.poll(async () => describeTerm((await storedBlocks(page, engineId)).first), { timeout: 15_000 }).toBe("My pawn bonus: if US PAWN on US rank 7 do ADD 1");
@@ -556,6 +555,8 @@ test("Duplicate Blocky, build the term from four blocks; undo / redo, delete, br
   await expect(blocksPill(page)).toHaveText("11 terms · no problems");
   await typeInField(page, termId, /^10$/, "1");
   await expect.poll(async () => describeTerm((await storedBlocks(page, engineId)).first), { timeout: 15_000 }).toBe("My term: if US PAWN on US rank 7 do ADD 1");
+  // "add 1 point": the unit follows the amount.
+  await expect.poll(async () => (await blockLabels(page, "canvas", "point")).length).toBe(1);
   await shot(page, "10-four-blocks");
 
   // Undo / redo with the keyboard.
@@ -669,7 +670,7 @@ test("At 400 px (light theme): a slim toolbox, the term dragged in, no sideways 
   await openCategory(page, "Ready-made terms");
   await shot(page, "21-flyout-400-light");
   await dropTermFirst(page, await firstLabel(page, "flyout", "term"));
-  await expect.poll(async () => describeTerm((await storedBlocks(page, engineId)).first), { timeout: 15_000 }).toBe("Pawn on our 7th rank: if US PAWN on US rank 7 do ADD 20");
+  await expect.poll(async () => describeTerm((await storedBlocks(page, engineId)).first), { timeout: 15_000 }).toBe("Pawn on our 7th rank 2: if US PAWN on US rank 7 do ADD 20");
   await shot(page, "22-dropped-400-light");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -679,8 +680,9 @@ test("At 400 px (light theme): a slim toolbox, the term dragged in, no sideways 
   await page.locator(".workshop-stack-tabs .tab", { hasText: "Test" }).click();
   await openTestBench(page);
   const reading = await evaluateAt(page, FEN.whitePawnB7);
-  // Two terms share the name (the editor warned about it): the new one first, then the starter's.
-  expect(reading.rows.filter((r) => r.label === "Pawn on our 7th rank").map((r) => r.net)).toEqual([20, 10]);
+  // The new term (numbered, as the starter has one of that name) first, then the starter's.
+  expect(row(reading, "Pawn on our 7th rank 2").net).toBe(20);
+  expect(row(reading, "Pawn on our 7th rank").net).toBe(10);
   await shot(page, "23-eval-400-dark");
 });
 
@@ -689,15 +691,11 @@ test("Play your blocks engine at a node limit, then an Arena match against Block
   const { engineId } = await buildSeventhRankEngine(page, "Seventh Rank");
   expect(await build(page)).toMatch(/Up to date/);
 
-  // Play: the Workshop's Play button starts "you vs the engine" at once. To choose a node limit:
-  // New game → (abort the empty game) → the setup form.
+  // Play: the Workshop's Play button fills in "you vs the engine" and opens the setup form, so a
+  // node limit can be chosen before the game starts.
   await header(page).getByRole("link", { name: "Play" }).click();
-  await expect(page).toHaveURL(/#\/play\?engine=/);
-  await expect(page.locator(".play-player-status", { hasText: "Your move" })).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "New game" }).click();
-  const abort = page.getByRole("dialog");
-  await expect(abort).toContainText("Abort the current game?");
-  await abort.getByRole("button", { name: "Abort game" }).click();
+  await expect(page).toHaveURL(/#\/play$/);
+  await expect(page.locator(".play-start-button")).toBeVisible();
   const black = page.locator('.play-sidecard[data-side="b"]');
   await expect(black.getByRole("button", { name: "Black player" })).toContainText("Seventh Rank");
   await expect(page.getByRole("button", { name: "White player" })).toContainText("Human");
@@ -796,4 +794,50 @@ test("Play your blocks engine at a node limit, then an Arena match against Block
   await shot(page, "34-arena-replay");
   await page.keyboard.press("Escape");
   await expect(replay).toHaveCount(0);
+});
+
+/** A label on the canvas, scrolling the canvas down (mouse wheel) until it is on screen. */
+async function scrolledToLabel(page: Page, text: string): Promise<Label> {
+  const canvas = (await page.locator(".blocks-editor").boundingBox())!;
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  const inView = async () => (await blockLabels(page, "canvas", text)).some((l) => l.at.y < canvas.y + canvas.height - 40);
+  for (let i = 0; i < 16 && !(await inView()); i++) await page.mouse.wheel(0, 200);
+  return firstLabel(page, "canvas", text);
+}
+
+test("From a block to its code: the right-click menu and the Go to term list", async ({ page }) => {
+  await openLibrary(page);
+  const engineId = await createBlocksEngine(page, "Code tour");
+  const code = page.locator(".workshop-pane--code");
+  const activeLine = code.locator(".cm-activeLine");
+
+  // Right-click a term (here: its name field) → "Show this term's code" → the Generated code tab,
+  // scrolled to that term's function.
+  const name = await scrolledToLabel(page, "Mobility");
+  await page.mouse.click(name.at.x, name.at.y, { button: "right" });
+  const item = page.getByRole("menuitem", { name: "Show this term's code" });
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(page.locator(".workshop-side-tabs .tab.active")).toContainText("Generated code");
+  await expect(activeLine).toContainText("// ── Term 3: Mobility");
+  // The terms come before the tables they use.
+  const stored = (await storedBlocks(page, engineId)).code;
+  expect(stored.indexOf("export function evaluate(")).toBeLessThan(stored.indexOf("const PST_1"));
+
+  // A block nested inside a term ("… have the bishop pair", inside an "if") leads to its term.
+  await page.locator(".workshop-side-tabs .tab", { hasText: "Test" }).click();
+  const inner = await scrolledToLabel(page, "have the bishop pair");
+  await page.mouse.click(inner.at.x, inner.at.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Show this term's code" }).click();
+  await expect(page.locator(".workshop-side-tabs .tab.active")).toContainText("Generated code");
+  await expect(activeLine).toContainText("// ── Term 4: Bishop pair");
+
+  // The Go to term list.
+  const goTo = code.getByLabel("Go to term");
+  await expect(goTo.locator("option")).toHaveCount(11); // the prompt + 10 terms
+  await goTo.selectOption({ label: "10. Tempo" });
+  await expect(activeLine).toContainText("// ── Term 10: Tempo");
+  await goTo.selectOption({ label: "1. Material" });
+  await expect(activeLine).toContainText("// ── Term 1: Material");
+  await shot(page, "40-go-to-term");
 });

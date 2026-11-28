@@ -39,7 +39,7 @@ export type FieldArg =
   | { type: "field_number"; name: string; value: number; min?: number; max?: number; precision?: number }
   | { type: "field_input"; name: string; text: string; spellcheck?: boolean }
   | { type: "field_pst"; name: string; preset: string }
-  | { type: "field_label"; text: string; class?: string };
+  | { type: "field_label"; text: string; class?: string; name?: string };
 
 export type InputArg =
   | { type: "input_value"; name: string; check?: string | string[]; align?: "LEFT" | "RIGHT" | "CENTRE" }
@@ -68,7 +68,14 @@ export interface BlockDefinition {
   style: string;
   tooltip: string;
   helpUrl?: string;
+  /** Blockly extensions applied to the block (registered in ./editor/register). */
+  extensions?: string[];
 }
+
+/** Extension: the "points" label after an amount reads "point" when the amount is 1 or −1. */
+export const POINTS_UNIT_EXTENSION = "cb_points_unit";
+/** The label field it updates. */
+const unitLabel: FieldArg = { type: "field_label", name: "UNIT", text: "points" };
 
 /** Zelos renderer output shapes. */
 const SHAPE_SQUARE = 3;
@@ -130,11 +137,12 @@ const structure: BlockDefinition[] = [
 const points: BlockDefinition[] = [
   action({
     type: "cb_add",
-    message0: "%1 %2 points",
-    args0: [{ type: "field_dropdown", name: "OP", options: ADD_OPTIONS }, valueIn("VALUE", NUM)],
+    message0: "%1 %2 %3",
+    args0: [{ type: "field_dropdown", name: "OP", options: ADD_OPTIONS }, valueIn("VALUE", NUM), unitLabel],
     inputsInline: true,
     style: "cb_points",
     tooltip: "Adds (or subtracts) this many centipawns to our score. 100 points = one pawn.",
+    extensions: [POINTS_UNIT_EXTENSION],
   }),
   action({
     type: "cb_add_tapered",
@@ -147,11 +155,12 @@ const points: BlockDefinition[] = [
   }),
   action({
     type: "cb_add_each",
-    message0: "%1 %2 points for each %3",
-    args0: [{ type: "field_dropdown", name: "OP", options: ADD_OPTIONS }, valueIn("VALUE", NUM), valueIn("COUNT", NUM)],
+    message0: "%1 %2 %3 for each %4",
+    args0: [{ type: "field_dropdown", name: "OP", options: ADD_OPTIONS }, valueIn("VALUE", NUM), unitLabel, valueIn("COUNT", NUM)],
     inputsInline: true,
     style: "cb_points",
     tooltip: "Adds the points once for every unit of the count, e.g. “add 10 points for each number of our passed pawns”.",
+    extensions: [POINTS_UNIT_EXTENSION],
   }),
   action({
     type: "cb_add_each_tapered",

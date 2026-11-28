@@ -63,15 +63,17 @@ describe("draw offers", () => {
     expect(d.reason).toMatch(/too early/);
   });
 
-  it("are accepted within ±30 cp from ply 40", () => {
+  it("are accepted from ply 40 unless the engine thinks it is better", () => {
     expect(engineDrawDecision({ cp: 30, mate: null }, 40).accept).toBe(true);
     expect(engineDrawDecision({ cp: -30, mate: null }, 41).accept).toBe(true);
     expect(engineDrawDecision({ cp: 0, mate: null }, 120).accept).toBe(true);
+    // Worse, or getting mated: a draw is welcome.
+    expect(engineDrawDecision({ cp: -80, mate: null }, 60)).toMatchObject({ accept: true, reason: expect.stringMatching(/worse/) });
+    expect(engineDrawDecision({ cp: null, mate: -2 }, 60)).toMatchObject({ accept: true, reason: expect.stringMatching(/mate against it/) });
   });
 
-  it("are declined with a better or worse score, a mate, or no score", () => {
+  it("are declined with a better score, a mate for the engine, or no score", () => {
     expect(engineDrawDecision({ cp: 31, mate: null }, 60)).toMatchObject({ accept: false, reason: expect.stringMatching(/better/) });
-    expect(engineDrawDecision({ cp: -80, mate: null }, 60).accept).toBe(false);
     expect(engineDrawDecision({ cp: null, mate: 3 }, 60)).toMatchObject({ accept: false, reason: expect.stringMatching(/mate/) });
     expect(engineDrawDecision(null, 60)).toMatchObject({ accept: false, reason: expect.stringMatching(/not evaluated/) });
   });

@@ -250,8 +250,13 @@ Helpers: `formatClockTime`, `parseClockTime`, `parseSecondsText`, `formatTimeCon
 const DEFAULT_WORKSPACE: object;                    // starter HCE workspace (Blockly JSON)
 function generateEvalSource(workspace: object): { code: string; errors: string[]; warnings: string[] };  // headless
 function BlocksEditor(props: { workspace: object; onChange(workspace: object, code: string): void; readOnly?: boolean;
-                               ref?: Ref<BlocksEditorHandle> }): JSX.Element;
+                               ref?: Ref<BlocksEditorHandle>; onShowCode?(line: number): void }): JSX.Element;
 interface BlocksEditorHandle { flush(): void }   // report the newest edit to onChange now (call before save / build)
+// onShowCode adds "Show this term's code" to the right-click menu of terms (and blocks inside them):
+// called with the 1-based line in the generated eval.ts where the term starts.
+// generateEval(workspace) (the full result) also returns per term its Term block id and that line:
+// { …, terms: string[], termBlockIds?: (string | null)[], termLines?: number[] }. Generated eval.ts
+// lists the terms and evaluate() first, the tables and helpers they use last (GENERATOR_VERSION 3).
 ```
 
 ### `@/nnue` (WP-TRAINER)

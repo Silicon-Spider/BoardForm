@@ -240,9 +240,11 @@ export function think(pos: Position, depth: i32, nodesLimit: f64, movetime: i32,
     if (timeManaged) {
       const elapsed = now() - startTime;
       if (softLimit > 0 && elapsed >= softLimit) break;
-      // A forced mate that is shorter than the depth searched will not change any more.
-      if (abs(score) > MATE_BOUND && d >= 2 * (MATE - abs(score)) + 4) break;
     }
+    // A forced mate that is shorter than the depth searched will not change any more. (Without
+    // this, a node-limited or infinite search would race on to MAX_PLY: once the mate is in the
+    // hash table every further iteration costs only a few nodes.)
+    if (abs(score) > MATE_BOUND && d >= 2 * (MATE - abs(score)) + 4) break;
   }
 
   // A final report so that the host sees the total node count and time of the search.

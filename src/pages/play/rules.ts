@@ -86,22 +86,22 @@ export function endByAbort(): GameEnd {
 
 /** Engines consider draw offers only once this many plies were played... */
 export const DRAW_OFFER_MIN_PLY = 40;
-/** ...and only when their own score is within ± this many centipawns. */
+/** ...and accept unless their own score is better than this many centipawns. */
 export const DRAW_OFFER_MAX_CP = 30;
 
-/** Whether an engine accepts a draw offer, judged on the last score it reported (its own view). */
+/**
+ * Whether an engine accepts a draw offer, judged on the last score it reported (its own view): it
+ * takes the draw unless it thinks it is better — a level or a lost position is worth a draw to it.
+ */
 export function engineDrawDecision(score: Score | null, ply: number): { accept: boolean; reason: string } {
   if (ply < DRAW_OFFER_MIN_PLY) {
     return { accept: false, reason: `it is too early — engines accept draws only after ${DRAW_OFFER_MIN_PLY / 2} moves each` };
   }
   if (!score || (score.cp === null && !score.mate)) return { accept: false, reason: "it has not evaluated the position yet" };
-  if (score.mate) return { accept: false, reason: score.mate > 0 ? "it sees a forced mate" : "it plays on even though it sees a forced mate against it" };
+  if (score.mate) return score.mate > 0 ? { accept: false, reason: "it sees a forced mate" } : { accept: true, reason: "it sees a forced mate against it" };
   const cp = score.cp ?? 0;
-  if (Math.abs(cp) <= DRAW_OFFER_MAX_CP) return { accept: true, reason: `its evaluation is ${formatScore(cp)}` };
-  return {
-    accept: false,
-    reason: cp > 0 ? `it thinks it is better (${formatScore(cp)})` : `its evaluation is ${formatScore(cp)}, but it plays on`,
-  };
+  if (cp > DRAW_OFFER_MAX_CP) return { accept: false, reason: `it thinks it is better (${formatScore(cp)})` };
+  return { accept: true, reason: cp < -DRAW_OFFER_MAX_CP ? `it thinks it is worse (${formatScore(cp)})` : `its evaluation is ${formatScore(cp)}` };
 }
 
 // --- scores ----------------------------------------------------------------------------------

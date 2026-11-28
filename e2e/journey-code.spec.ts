@@ -543,11 +543,11 @@ test("The whole engine: unlock Classic, edit any file, see the change, perft, an
   await setSearchLimits(page, { depth: 8 });
   expect(await search(page)).toContain("Best move");
   const profileBefore = await searchProfile(page);
-  await expect(page.locator(".workshop-engine-status.ready")).toContainText("BoardForm Template 1.0");
+  await expect(page.locator(".workshop-engine-status.ready")).toContainText("BoardForm Template 1.1");
 
   // main.ts: a new name for the engine (find / replace); search.ts: no null-move pruning.
   await openFile(page, "main.ts");
-  await replaceAll(page, editor, "BoardForm Template 1.0", "My Full Engine 2.0");
+  await replaceAll(page, editor, "BoardForm Template 1.1", "My Full Engine 2.0");
   expect(await editorText(page, editor)).toContain('const ENGINE_NAME: string = "My Full Engine 2.0";');
   await openFile(page, "search.ts");
   await replaceAll(page, editor, "const NULL_MIN_DEPTH: i32 = 3;", "const NULL_MIN_DEPTH: i32 = 99;");

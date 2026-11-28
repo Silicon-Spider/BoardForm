@@ -199,11 +199,12 @@ export default function PlayPage({ query }: PageProps) {
   const toSetup = useCallback(
     async (opts: { confirmAbort: boolean } = { confirmAbort: true }) => {
       if (controller && game && UNFINISHED.has(game.phase) && game.phase !== "loading") {
-        if (opts.confirmAbort) {
-          const played = game.moves.length > game.bookPlies;
+        // Only a game with moves in it is worth a question: an empty one is simply discarded.
+        const played = game.moves.length > game.bookPlies;
+        if (opts.confirmAbort && played) {
           const ok = await confirm({
             title: "Abort the current game?",
-            message: played ? "It is saved as unfinished, and you go back to the new-game form." : "No moves were played yet, so nothing is saved.",
+            message: "It is saved as unfinished, and you go back to the new-game form.",
             confirmLabel: "Abort game",
             danger: true,
           });

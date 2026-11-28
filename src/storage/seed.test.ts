@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +36,9 @@ import {
   STARTER_NETWORK_ID,
   STARTER_NETWORK_TIMEOUT_MS,
   STARTER_NNUE_ENGINE_ID,
+  STARTER_UPGRADE_FLAG_KEY,
   ensureSeeded,
+  sourceHash,
   whenSeeded,
 } from "./seed";
 import { resetStorage, waitFor } from "./test-utils";
@@ -175,6 +178,60 @@ describe("ensureSeeded", () => {
     expect(await settingsRepo.get(SEED_FLAG_KEY, false)).toBe(false);
     await ensureSeeded(); // and a later call can still succeed
     expect(await enginesRepo.list()).toHaveLength(3);
+  });
+});
+
+describe("ensureSeeded: outdated starter engines", () => {
+  /** Sprout's source as an earlier commit shipped it (null when git or the history is not available). */
+  const sproutAt = (commit: string): string | null => {
+    try {
+      return execSync(`git show ${commit}:engine/variants/scratch-minimal/main.ts`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return null;
+    }
+  };
+  const before = sproutAt("8ea9499"); // the first BoardForm release, before Sprout's final report
+  const oldest = sproutAt("85ea67b"); // still called Chess Builder
+
+  it("hashes text with Windows and Unix line endings alike", () => {
+    expect(sourceHash("a\r\nb\n")).toBe(sourceHash("a\nb\n"));
+    expect(sourceHash("a\rb")).not.toBe(sourceHash("ab"));
+    expect(sourceHash("")).toBe("811c9dc5");
+    // The current Sprout is not on the list of outdated sources.
+    const current = readFileSync(resolve(process.cwd(), "engine/variants/scratch-minimal/main.ts"), "utf8");
+    expect(["a29b8b8c", "4c3698e4"]).not.toContain(sourceHash(current));
+  });
+
+  it.skipIf(before === null || oldest === null)("brings an unedited built-in Sprout up to date and leaves edited ones alone", async () => {
+    await ensureSeeded();
+    const engines = await enginesRepo.list();
+    const sprout = engines.find((e) => e.name === "Sprout")!;
+    const build = { sourceHash: "x", wasm: new ArrayBuffer(4), builtAt: 1, compiler: "asc", sizeBytes: 4, compileMs: 1, warnings: 0 };
+    // A database seeded by an earlier version: Sprout with the old source (Windows line endings, as
+    // a checkout on Windows bundled it), an edited copy, a user's duplicate and the oldest version.
+    await enginesRepo.put({ ...sprout, files: { "main.ts": before!.replace(/\r?\n/g, "\r\n") }, build, updatedAt: 5 });
+    await enginesRepo.put({ ...sprout, id: "edited", files: { "main.ts": before! + "\n// mine" }, build });
+    await enginesRepo.put({ ...sprout, id: "duplicate", builtin: false, files: { "main.ts": before! } });
+    await enginesRepo.put({ ...sprout, id: "oldest", files: { "main.ts": oldest! } });
+    await settingsRepo.remove(STARTER_UPGRADE_FLAG_KEY);
+
+    await ensureSeeded();
+    const up = (await enginesRepo.get(sprout.id))!;
+    expect(up.files).toEqual({ "main.ts": "// scratch minimal" }); // the (mocked) current source
+    expect(up.build).toBeNull(); // rebuilt with the new source
+    expect(up.updatedAt).toBe(5); // the user did not change anything
+    expect((await enginesRepo.get("oldest"))!.files).toEqual({ "main.ts": "// scratch minimal" });
+    expect((await enginesRepo.get("edited"))!.files?.["main.ts"]).toContain("// mine");
+    expect((await enginesRepo.get("edited"))!.build).not.toBeNull();
+    expect((await enginesRepo.get("duplicate"))!.files?.["main.ts"]).toBe(before);
+    expect(await settingsRepo.get(STARTER_UPGRADE_FLAG_KEY, false)).toBe(true);
+
+    // Restoring a backup made by the earlier version brings the old Sprout back — and up to date.
+    await enginesRepo.put({ ...sprout, files: { "main.ts": before! } });
+    const backup = await exportBackup();
+    await enginesRepo.put({ ...up });
+    await importBackup(backup);
+    expect((await enginesRepo.get(sprout.id))!.files).toEqual({ "main.ts": "// scratch minimal" });
   });
 });
 

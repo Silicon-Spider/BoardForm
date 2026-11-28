@@ -70,3 +70,13 @@ export function fenShapeProblem(text: string): string | null {
   if (fields.length < 2) return "The side to move is missing: add “ w” or “ b” after the pieces.";
   return null;
 }
+
+/** The terms in a generated eval.ts: their headings "// ── Term N: name ───" and lines (1-based). */
+export function generatedTerms(code: string): Array<{ index: number; name: string; line: number }> {
+  const out: Array<{ index: number; name: string; line: number }> = [];
+  code.split("\n").forEach((text, i) => {
+    const m = /^\/\/ ── Term (\d+): (.*?) ─{3,}\s*$/.exec(text);
+    if (m) out.push({ index: Number(m[1]), name: m[2]!, line: i + 1 });
+  });
+  return out;
+}

@@ -16,9 +16,9 @@ Then press **Start game** and play:
 - **Drawing on the board:** right-drag from one square to another to draw an arrow, or right-click a square to circle it — handy for planning. A left click clears the drawings.
 - **Following the engine:** its card shows the score, depth, nodes, speed and time of its search, its principal variation and a **Console** with anything it logs. The evaluation bar beside the board can be shown or hidden, and <kbd>F</kbd> flips the board.
 - **Taking a move back:** **Takeback** undoes your last move (and the engine's reply).
-- **Ending a game early:** **Resign**, **Offer draw** or **Abort** (an aborted game has no result). An engine accepts a draw offer only after 20 moves each and only when its evaluation is within ±0.30 pawns; between two human players **Draw** ends the game at once.
+- **Ending a game early:** **Resign**, **Offer draw** or **Abort** (an aborted game has no result). An engine accepts a draw offer after 20 moves each, unless it thinks it is better (its evaluation above +0.30 pawns, or a forced mate for it); between two human players **Draw** ends the game at once.
 
-A game that is still running when you close the tab is paused and waits for you when you come back. The Workshop's **Play** button — or a link like `#/play?engine=<engine id>` — starts a game against that engine with you as White.
+A game that is still running when you close the tab is paused and waits for you when you come back. The **Play** button on an engine's card in the library — or a link like `#/play?engine=<engine id>` — starts a game against that engine at once, with you as White and the limits of your last game. The Workshop's **Play** button fills in the same game but opens the **New game** panel first, so you can choose the engine's limits before you press **Start game**.
 
 ## Engine against engine
 

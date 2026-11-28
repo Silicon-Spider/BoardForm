@@ -28,8 +28,9 @@ export const MIN_USEFUL_POSITIONS = 200_000;
 // 300-game matches against the network it started from:
 //   learning rate 0.001 (a preset's rate for a new network): 110 to 190 Elo weaker, at every size;
 //   0.0002: 40 to 90 Elo weaker;  0.00005: about equal;  0.00002: equal, up to +44 Elo at 600k.
-// Widened to HL 256 first, the picture is the same (0.001: 200 Elo weaker; 0.00002: +23 / +37 Elo),
-// and at the gentle rates the new neurons hardly come into play: widening needs a lot of data.
+// Widened to HL 256 first, the picture is the same (0.001: 200 Elo weaker; 0.00002: +22 / +66 Elo
+// with 200k / 600k positions). Giving the new neurons a higher rate than the old ones made it worse
+// (10x: -17 / -34 Elo, 50x: about -220 Elo), so every weight trains at the same gentle rate.
 // A fresh optimizer moves every weight by about one learning rate per step at first, so a high rate
 // wipes out what the network knows before the new data has taught it anything.
 /** Above this learning rate the run's estimate warns when it starts from a trained network. */

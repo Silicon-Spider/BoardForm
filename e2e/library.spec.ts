@@ -363,7 +363,7 @@ test("wizard: blocks, evaluation-code and full-code engines open in the Workshop
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("My blocks engine");
   const blocksId = await createFromWizard(page);
   const blocks = await engineRecord(page, blocksId);
-  expect(blocks).toMatchObject({ kind: "blocks", name: "My blocks engine", builtin: false, hasBlocks: true, generatorVersion: 2, entry: "main.ts", networkId: null, parentId: null });
+  expect(blocks).toMatchObject({ kind: "blocks", name: "My blocks engine", builtin: false, hasBlocks: true, generatorVersion: 3, entry: "main.ts", networkId: null, parentId: null });
   expect(blocks.fileNames).toEqual(["eval.ts"]);
   expect(blocks.createdAt).toBe(blocks.updatedAt);
   expect(blocks.hashMb).toBe(16);

@@ -308,7 +308,7 @@ export interface QueryIntent {
   problems: string[];
 }
 
-export const QUERY_KEYS = ["engine", "white", "black", "fen", "analysis", "game"] as const;
+export const QUERY_KEYS = ["engine", "white", "black", "fen", "analysis", "game", "setup"] as const;
 
 export function hasPlayQuery(query: URLSearchParams): boolean {
   return QUERY_KEYS.some((k) => query.has(k));
@@ -376,6 +376,7 @@ export function intentFromQuery(query: URLSearchParams, base: GameSetup, engines
     setup = { ...(setup ?? base), start: fenOk ? { kind: "fen", fen } : (setup ?? base).start };
   }
   intent.setup = setup;
-  intent.autostart = !!setup && complete && (!fen || fenOk);
+  // ?setup=1: prefill the new-game form but let the user choose the limits before starting.
+  intent.autostart = !!setup && complete && (!fen || fenOk) && query.get("setup") !== "1";
   return intent;
 }
